@@ -1,7 +1,7 @@
 """
 Add a built-in trail to the site from a GPX, KML or KMZ file.
 
-Fill in the configuration below and run. It writes data/<KEY>.json and updates data/index.json.
+Fill in the configuration below and run. It writes data/<KEY>.json and lines/<KEY>.json, and updates data/index.json.
 Running it again with the same KEY replaces that trail. Afterwards run tests/check_data.py, then commit.
 
 Heights come from the file if it has them, otherwise from the dem/ grid (lower 48 states only).
@@ -11,6 +11,7 @@ Needs numpy.
 import base64, json, os, re, zipfile, zlib
 import xml.etree.ElementTree as ET
 import numpy as np
+from linecode import encode, simplify
 
 # ---------------- configuration ----------------
 IN_FILE   = 'C:/trails/gpx/hayduke.gpx'
@@ -168,6 +169,11 @@ z = np.interp(s, s[~bad], z[~bad]) * FT
 up = cumulative_climb(z)
 
 
+jump = np.r_[False, miles(p[:-1], p[1:]) - np.diff(d) > 0.25]
+pieces = [np.c_[q[:, :2], q[:, 3]] for q in np.split(np.c_[p, d], np.where(jump)[0]) if len(q) > 1]
+pieces = [encode(q[simplify(q)]) for q in pieces]
+
+
 def nearest(x, y):
     off = np.hypot((lon - x) * np.cos(np.radians(y)), lat - y) * 69.1
     return round(float(s[off.argmin()]), 1), off.min()
@@ -202,6 +208,8 @@ if length >= WINDOW:
         entry['best']['gap'] = round(float(np.diff(marks).max()), 1)
 with open(f'{ROOT}/data/{KEY}.json', 'w', encoding='utf-8') as f:
     json.dump(dict(key=KEY, z=at(z), up=at(up), w=water, places=sorted(places)), f, ensure_ascii=False, separators=(',', ':'))
+with open(f'{ROOT}/lines/{KEY}.json', 'w', encoding='utf-8') as f:
+    json.dump(dict(key=KEY, g=pieces), f, separators=(',', ':'))
 with open(f'{ROOT}/data/index.json', encoding='utf-8') as f:
     index = [r for r in json.load(f) if r['key'] != KEY]
 last = max((i for i, r in enumerate(index) if r['group'] == GROUP), default=len(index) - 1)

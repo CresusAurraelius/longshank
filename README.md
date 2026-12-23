@@ -1,6 +1,7 @@
 # Longshank
 
 Slide a window along 26 long trails to see the climb, the daily splits and, where it's known, the water.
+See the stretch on a topo or satellite map, and export it as a KMZ line for Google Earth, CalTopo or similar.
 Or add your own KMZ, KML or GPX and get the same sliders.
 
 **Site: https://cresusaurraelius.github.io/longshank/**
@@ -19,6 +20,7 @@ Link straight to a trail with its key: `/longshank/#pct`, `/longshank/#azt`.
 ## Accuracy
 For planning, not navigation. Lines and water data are several years old in places, and closures aren't shown.
 Modelled streams come from terrain, not field reports. Climb reads low on trails marked `low` in `data/index.json`.
+Lines are simplified to within 3 m of the source. The New England Trail's source is spaced points, so its line cuts corners and measures 11% short.
 
 ## Sources and terms
 Each dataset keeps its owner's terms. Check them before any commercial use.
@@ -26,6 +28,7 @@ Each dataset keeps its owner's terms. Check them before any commercial use.
 | Data | Source |
 |---|---|
 | Elevation | Copernicus DEM GLO-90, © DLR/ESA. Added routes: Terrain Tiles on AWS (Mapzen; USGS 3DEP, SRTM, GMTED2010 and others) |
+| Maps | US: USGS The National Map. Elsewhere: OpenTopoMap (CC-BY-SA, © OpenStreetMap contributors) and Esri World Imagery. Drawn with Leaflet (BSD-2, in `vendor/`) |
 | Appalachian Trail | ATC centerline, 2014; heights via the SectionsHiked project |
 | Pacific Crest Trail | PCTA centerline; water from Halfmile project waypoints, 2016 |
 | Continental Divide Trail | CDT Coalition, 2016; New Mexico water from the hikers' report, 2014–15; other water modelled |
