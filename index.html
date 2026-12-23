@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Longshank: long trail profiles</title>
+<meta name="description" content="Slide a window along 26 long trails to see the climb, daily splits and water. Or add your own KMZ, KML or GPX.">
+<meta property="og:title" content="Longshank: long trail profiles">
+<meta property="og:description" content="Slide a window along the AT, PCT, CDT and more to see the climb, daily splits and water. Or add your own route.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cresusaurraelius.github.io/longshank/">
+<meta property="og:image" content="https://cresusaurraelius.github.io/longshank/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="claude:search" content="Interactive elevation profiles for 26 long-distance hiking routes, including the Appalachian Trail, Pacific Crest Trail, Continental Divide Trail and Arizona Trail. Slide a stretch of any length along a trail to see its climb, daily splits and, on some trails, water sources. Add your own KMZ, KML or GPX route to get the same profile and sliders.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16130f);--ink:light-dark(#1b1712,#f3ede4);--mut:light-dark(#645a4e,#b3a797);--line:light-dark(#d9d2c8,#3b342b);--land:#b5651d;--land2:light-dark(#ecd6bf,#4a3420);--wat:light-dark(#0069b4,#58b2f2);--pick:light-dark(#8a20a0,#d98bea);--dry:light-dark(#fff0a8,#4d4413)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding:0 16px}h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;line-height:1.05;margin:0}h1{font-size:clamp(32px,5vw,50px)}h2{font-size:32px;margin:48px 0 10px}p{max-width:68ch;margin:8px 0}a{color:inherit}
+button,input,select,summary{font:inherit;color:inherit}:focus-visible{outline:3px solid var(--pick);outline-offset:2px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}.b,select,input[type=number]{min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);background:var(--bg);border-radius:4px}.b{cursor:pointer}.b:disabled{opacity:.4;cursor:default}.b.p{background:var(--ink);color:var(--bg)}
+@media(max-width:600px){table{font-size:14px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding:26px 0 6px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}#trail{flex:1 1 280px;max-width:460px;font-weight:600}
+svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--ink);font-size:13px}svg .m{fill:var(--mut)}#big{height:380px}#mini{height:86px;cursor:grab;touch-action:none}
+.st{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:10px 0 4px}.st b{display:block;font:600 30px/1.1 "Barlow Condensed",sans-serif}.st span{color:var(--mut);font-size:14px}
+.ct{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;margin:12px 0}.ct label{display:flex;gap:10px;align-items:center;min-height:44px}.ct input[type=range]{width:210px;accent-color:var(--pick)}.ct input[type=number]{width:92px;padding:6px 8px;font-size:16px}.ct input[type=checkbox]{width:22px;height:22px;accent-color:var(--pick)}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;min-height:22px}.key svg{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:5px}#src{font-size:14px;color:var(--mut)}
+#msg:empty,#pan:empty{display:none}#msg{padding:10px 14px;background:var(--dry);border-radius:4px;max-width:none}#pan{padding:14px;border:1.5px solid var(--ink);border-radius:4px;margin:10px 0}#pan select{max-width:100%}
+body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;display:grid;place-items:center;background:var(--pick);color:var(--bg);font:600 44px/1.1 "Barlow Condensed",sans-serif;text-align:center;opacity:.94;z-index:9}
+@media(max-width:640px){.st{grid-template-columns:repeat(2,minmax(0,1fr))}#big{height:320px}.ct input[type=range]{width:150px}}
+</style>
+<div class="w"><header><h1><span id="count">26</span> long trails, one sliding window</h1><p>Pick a trail, then drag the purple window to see the climb, the daily splits and, where it’s known, the water. Or add your own route.</p></header>
+<div class="row"><label for="trail" style="position:absolute;clip-path:inset(50%)">Trail</label><select id="trail"></select><button class="b p" id="add">Add your own KMZ, KML or GPX</button><button class="b" id="del" hidden>Remove this route</button><input type="file" id="file" accept=".kmz,.kml,.gpx" hidden></div>
+<div id="pan"></div><p id="msg" role="status"></p>
+<div class="st" id="st"></div>
+<svg id="big" role="img" aria-label="Elevation profile of the selected stretch"></svg>
+<div class="key" id="key"></div>
+<svg id="mini" role="img" aria-label="Whole trail with the selected stretch"></svg>
+<div class="ct"><label>Start <input type="range" id="start" min="0" step="0.5"></label><label>Length <input type="range" id="len" min="5" step="1"><input type="number" id="ln" min="1" step="1" aria-label="Length in miles"> mi</label><label>Days <input type="number" id="days" min="1" max="250" step="1"></label><label id="sl"><input type="checkbox" id="solid"> Only count stronger water sources</label></div>
+<div class="row"><button class="b" id="easy">Find least climbing</button><button class="b" id="wet">Find shortest dry gap</button><button class="b" id="flip">Reverse direction</button><button class="b" id="whole">Whole trail</button></div>
+<p id="src"></p>
+<div id="wsec"><h2>Water in this stretch</h2><details id="wd"><summary style="cursor:pointer;min-height:44px" id="ws"></summary><div class="scroll"><table><thead><tr><th class="n">Mile</th><th>Source</th><th>Type</th><th class="n">Next water</th></tr></thead><tbody id="wt"></tbody></table></div></details></div>
+<style>#pk div{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,2fr) auto;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.bar{display:block;height:14px;background:var(--land);border-radius:0 4px 4px 0}#pk small{font-size:14px;color:var(--mut);display:block}@media(max-width:700px){#pk div{grid-template-columns:minmax(0,1fr) auto}#pk div>:nth-child(2){grid-row:2;grid-column:1/-1}}</style>
+<h2>The least climbing in 135 miles, trail by trail</h2><p>That’s forty-five leagues: the distance Aragorn, Legolas and Gimli covered in under four days. Bars show the climb.</p><div id="pk"></div>
+<h2>Using your own route</h2>
+<p>In Google Earth, right-click a path or folder, choose Save Place As, and add that file here. You can also drop a file anywhere on this page. Your browser reads the file; it’s never uploaded.</p>
+<p>If your file has no heights, the page looks them up in open terrain tiles, sending only which map squares it needs. If that fails, it uses a built-in elevation map of the lower 48 states. Any placemark near your line with a name like “spring”, “creek” or “tank” shows up as water.</p>
+<p>These well-known routes aren’t built in, because I found no complete open track: Hayduke Trail, Grand Enchantment Trail, Santa Fe to Taos, Northern New Mexico Loop, Florida Trail, Benton MacKaye Trail, Tahoe Rim Trail and Wonderland Trail. If you have a file for one, add it above.</p>
+<h2>How far to trust this</h2>
+<p><b>For planning, not navigation.</b> Lines and water data are several years old in places, and closures aren’t shown. Check current maps and water reports before you go.</p>
+<p><b>Climb:</b> terrain comes from a grid of 217 m or coarser, with bumps under 10 ft ignored. The Colorado Trail comes out at 91,600 ft, against about 89,000 ft published. In the Midwest and East the grid is coarser still, so climb reads low where marked. Added routes use 60 m terrain tiles, or a 435 m grid if those can’t be reached.</p>
+<p><b>Modelled streams:</b> these mark where terrain funnels at least 1 square kilometre of land toward the trail. They miss springs and lakes, and small streams may be dry by late summer.</p>
+<p style="font-size:14px;color:var(--mut);padding-bottom:40px;max-width:none">Elevation: © DLR/ESA Copernicus DEM GLO-90; Terrain Tiles on AWS (Mapzen, with USGS 3DEP, SRTM and GMTED2010 data) for added routes; Appalachian Trail heights from the SectionsHiked project. Each trail’s sources are listed under its profile. OpenStreetMap-based lines are © OpenStreetMap contributors, under the ODbL. This page isn’t affiliated with any trail association.</p></div>
+<script src="app.js"></script></body></html>
