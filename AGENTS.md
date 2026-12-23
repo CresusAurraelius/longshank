@@ -47,4 +47,6 @@ Read this file, then open only the file your task needs.
 1. `python tests/check_data.py`
 2. `python -m http.server`, open the page, switch trails, drag the window, open the map in topo and satellite, export a KMZ, add a KMZ, and check it at phone width.
 
+3. If you changed `app.js` or `map.js`, raise the `?v=` number on both script tags in `index.html`. Otherwise browsers can pair the new page with an old cached script.
+
 Pushing to `main` updates the live site.
