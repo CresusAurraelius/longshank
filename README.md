@@ -1,6 +1,6 @@
 # Longshank
 
-Slide a window along 26 long trails to see the climb, the daily splits and, where it's known, the water.
+Slide a window along 27 long trails to see the climb, the daily splits and, where it's known, the water.
 See the stretch on a topo or satellite map, and export it as a KMZ line for Google Earth, CalTopo or similar.
 Or add your own KMZ, KML or GPX and get the same sliders.
 
@@ -32,6 +32,7 @@ Each dataset keeps its owner's terms. Check them before any commercial use.
 | Appalachian Trail | ATC centerline, 2014; heights via the SectionsHiked project |
 | Pacific Crest Trail | PCTA centerline; water from Halfmile project waypoints, 2016 |
 | Continental Divide Trail | CDT Coalition, 2016; New Mexico water from the hikers' report, 2014–15; other water modelled |
+| Santa Fe to Taos | CalTopo export, with a gap filled from US Forest Service trail data; water modelled |
 | Colorado Trail | COTREX; water modelled |
 | Arizona Trail | Tracks via the SectionsHiked project; water from the Arizona Trail Association databook, 2023 |
 | Other National Scenic Trails | Agency and association data via the SectionsHiked project |

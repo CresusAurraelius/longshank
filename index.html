@@ -1,12 +1,12 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Longshank: long trail profiles</title>
-<meta name="description" content="Slide a window along 26 long trails to see the climb, daily splits and water. Or add your own KMZ, KML or GPX.">
+<meta name="description" content="Slide a window along 27 long trails to see the climb, daily splits and water. Or add your own KMZ, KML or GPX.">
 <meta property="og:title" content="Longshank: long trail profiles">
 <meta property="og:description" content="Slide a window along the AT, PCT, CDT and more to see the climb, daily splits and water. Or add your own route.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cresusaurraelius.github.io/longshank/">
 <meta property="og:image" content="https://cresusaurraelius.github.io/longshank/preview.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="Interactive elevation profiles for 26 long-distance hiking routes, including the Appalachian Trail, Pacific Crest Trail, Continental Divide Trail and Arizona Trail. Slide a stretch of any length along a trail to see its climb, daily splits and, on some trails, water sources. Add your own KMZ, KML or GPX route to get the same profile and sliders.">
+<meta name="claude:search" content="Interactive elevation profiles for 27 long-distance hiking routes, including the Appalachian Trail, Pacific Crest Trail, Continental Divide Trail and Arizona Trail. Slide a stretch of any length along a trail to see its climb, daily splits and, on some trails, water sources. Add your own KMZ, KML or GPX route to get the same profile and sliders.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -32,7 +32,7 @@ svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--ink);font-si
 body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;display:grid;place-items:center;background:var(--pick);color:var(--bg);font:600 44px/1.1 "Barlow Condensed",sans-serif;text-align:center;opacity:.94;z-index:9}
 @media(max-width:640px){.st{grid-template-columns:repeat(2,minmax(0,1fr))}#big{height:320px}.ct input[type=range]{width:150px}}
 </style>
-<div class="w"><header><h1><span id="count">26</span> long trails, one sliding window</h1><p>Pick a trail, then drag the purple window to see the climb, the daily splits and, where it’s known, the water. See the stretch on a map, export it as a KMZ, or add your own route.</p></header>
+<div class="w"><header><h1><span id="count">27</span> long trails, one sliding window</h1><p>Pick a trail, then drag the purple window to see the climb, the daily splits and, where it’s known, the water. See the stretch on a map, export it as a KMZ, or add your own route.</p></header>
 <div class="row"><label for="trail" style="position:absolute;clip-path:inset(50%)">Trail</label><select id="trail"></select><button class="b p" id="add">Add your own KMZ, KML or GPX</button><button class="b" id="del" hidden>Remove this route</button><input type="file" id="file" accept=".kmz,.kml,.gpx" hidden></div>
 <div id="pan"></div><p id="msg" role="status"></p>
 <div class="st" id="st"></div>
@@ -50,7 +50,7 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
 <h2>Using your own route</h2>
 <p>In Google Earth, right-click a path or folder, choose Save Place As, and add that file here. You can also drop a file anywhere on this page. Your browser reads the file; it’s never uploaded.</p>
 <p>If your file has no heights, the page looks them up in open terrain tiles, sending only which map squares it needs. If that fails, it uses a built-in elevation map of the lower 48 states. Any placemark near your line with a name like “spring”, “creek” or “tank” shows up as water.</p>
-<p>These well-known routes aren’t built in, because I found no complete open track: Hayduke Trail, Grand Enchantment Trail, Santa Fe to Taos, Northern New Mexico Loop, Florida Trail, Benton MacKaye Trail, Tahoe Rim Trail and Wonderland Trail. If you have a file for one, add it above.</p>
+<p>These well-known routes aren’t built in, because I found no complete open track: Hayduke Trail, Grand Enchantment Trail, Northern New Mexico Loop, Florida Trail, Benton MacKaye Trail, Tahoe Rim Trail and Wonderland Trail. If you have a file for one, add it above.</p>
 <h2>How far to trust this</h2>
 <p><b>For planning, not navigation.</b> Lines and water data are several years old in places, and closures aren’t shown. Check current maps and water reports before you go.</p>
 <p><b>Climb:</b> terrain comes from a grid of 217 m or coarser, with bumps under 10 ft ignored. The Colorado Trail comes out at 91,600 ft, against about 89,000 ft published. In the Midwest and East the grid is coarser still, so climb reads low where marked. Added routes use 60 m terrain tiles, or a 435 m grid if those can’t be reached.</p>
