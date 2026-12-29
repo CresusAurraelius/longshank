@@ -15,7 +15,7 @@ async function load(k){if(D[k]?.z)return D[k];const q=await fetch(`data/${k}.jso
 async function pick(o){const t=++busy;try{await load(o.k||S.k)}catch{say('That trail did not load. Check your connection and pick it again.');return}if(t!=busy)return;set(o)}
 function set(o){Object.assign(S,o);const r=D[S.k];S.L=Math.max(1,Math.min(S.L,r.len));S.a=Math.max(0,Math.min(S.a,r.len-S.L));S.days=Math.max(1,Math.min(250,Math.round(S.days)||1));draw()}
 
-function draw(){const r=D[S.k];if(!r?.z)return;const a=S.a,b=Math.min(a+S.L,r.len),L=b-a,has=r.w.length>0,W=r.w.filter(w=>w[0]>=a&&w[0]<=b&&strong(w)),[g,ga]=has?gap(W.map(w=>w[0]),a,b):[0,a];
+function draw(){if(view==="finder")return;const r=D[S.k];if(!r?.z)return;const a=S.a,b=Math.min(a+S.L,r.len),L=b-a,has=r.w.length>0,W=r.w.filter(w=>w[0]>=a&&w[0]<=b&&strong(w)),[g,ga]=has?gap(W.map(w=>w[0]),a,b):[0,a];
  const seg=r.z.slice(Math.floor(a*10),Math.ceil(b*10)+1),hi=seg.reduce((x,y)=>Math.max(x,y),-1e9),lo=seg.reduce((x,y)=>Math.min(x,y),1e9),up=S.rev?drop(r,a,b):climb(r,a,b),dn=S.rev?climb(r,a,b):drop(r,a,b);
  const svg=$('big'),w=svg.clientWidth||$('mini').clientWidth,H=svg.clientHeight||380,l=46,R=8,t=34,bt=has?78:58,X=m=>l+(S.rev?b-m:m-a)/L*(w-l-R),span=Math.max(400,hi-lo),st=[100,200,500,1000,2000,4000].find(s=>span/s<=7)||5000,y0=Math.floor(lo/st)*st,y1=Math.ceil((hi+span*.05)/st)*st,Y=z=>t+(y1-z)/(y1-y0)*(H-t-bt),base=H-bt;let h='';
  if(has)h+=`<rect x="${Math.min(X(ga),X(ga+g))}" y="${t}" width="${g/L*(w-l-R)}" height="${base-t}" fill="var(--dry)"/>`;
@@ -39,7 +39,22 @@ function draw(){const r=D[S.k];if(!r?.z)return;const a=S.a,b=Math.min(a+S.L,r.le
  if(has){const o=S.rev?[...W].reverse():W,pos=q=>Math.abs(q[0]-s0),cut=o.slice(0,300);$('ws').textContent=o.length>300?`Show the first 300 of ${fmt(o.length)} sources, in walking order`:`Show all ${o.length} sources, in walking order`;$('wt').innerHTML=cut.map((q,i)=>`<tr><td class="n">${pos(q).toFixed(1)}</td><td>${esc(q[1])}</td><td>${KIND[q[2]]}</td><td class="n">${((i<o.length-1?pos(o[i+1]):L)-pos(q)).toFixed(1)} mi</td></tr>`).join('')}}
 const dash=c=>`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M0 8H16" stroke="${c}" stroke-width="4"/></svg>`;
 const noLine=e=>e.message=='old'?'You added this route before the map existed, so its line wasn’t saved. Remove it and add the file again.':'The map line did not load. Check your connection and try again.';
-function tab(v){view=v;for(const k of['prof','map']){const on=k==v;$('t-'+k).setAttribute('aria-selected',on);$('t-'+k).tabIndex=on?0:-1;$('p-'+k).hidden=!on}draw()}
+const tabs=['prof','map','finder'];
+function tab(v){
+ view=v;
+ document.body.classList.toggle('finding',v==='finder');
+ for(const k of tabs){
+  const on=k===v;
+  $('t-'+k).setAttribute('aria-selected',on);
+  $('t-'+k).tabIndex=on?0:-1;
+  $('p-'+k).hidden=!on;
+ }
+ if(v==='finder') Finder.show((name,p,src)=>{
+  tab('prof');
+  addRoute(name,[{p}],[],src);
+ });
+ else draw();
+}
 async function save(){const r=D[S.k];if(!r?.z)return;const a=S.a,b=Math.min(a+S.L,r.len),m=q=>String(+q.toFixed(1)),from=S.rev?b:a,to=S.rev?a:b,hund=q=>fmt(Math.round(q/100)*100),up=climb(r,a,b),dn=drop(r,a,b);$('kmz').disabled=true;
  try{const f=await TrailMap.kmz({r,a,b,rev:S.rev,title:`${r.name}, miles ${m(from)} to ${m(to)}`,note:`${m(b-a)} miles, ${hund(S.rev?dn:up)} ft climb, ${hund(S.rev?up:dn)} ft descent. ${r.src} For planning, not navigation. Made with Longshank.`,elev:q=>val(r,'z',q)}),l=document.createElement('a'),slug=r.name.normalize('NFD').replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,'')||'route';l.href=URL.createObjectURL(f);l.download=`${slug}_mi_${m(from)}-${m(to)}.kmz`;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),6e4);say('')}catch(e){say(noLine(e))}$('kmz').disabled=false}
 function find(wet){const r=D[S.k],L=S.L,ws=r.w.filter(strong).map(q=>q[0]);let best=null;for(let a=0;a<=r.len-L+1e-6;a+=.5){const b=a+L;if(wet&&r.nowater&&a<r.nowater[1]&&b>r.nowater[0])continue;const u=S.rev?drop(r,a,b):climb(r,a,b),v=wet?gap(ws,a,b)[0]*1e6+u:u;if(!best||v<best[0])best=[v,a]}if(best)set({a:best[1]})}
@@ -72,7 +87,7 @@ async function make(name,ls,pts){const{parts,jump}=join(ls);const c=[],d=[];let 
  const g=[[]];c.forEach((q,i)=>{if(i&&dist(c[i-1],q)-(d[i]-d[i-1])>.25)g.push([]);g.at(-1).push([q[0],q[1],d[i]])});
  return{g:TrailMap.pack(g),key:'my-'+Date.now().toString(36),group:'Your routes',mine:1,name:name.slice(0,60),start:'Start',end:'End',len:+((m10-1)/10).toFixed(1),z:zo,up:uo,w,places:[],src:`Your route, kept only in this browser. ${how}${jump?` The file had ${jump} gap${jump>1?'s':''}; no miles were added for ${jump>1?'them':'it'}.`:''}`}}
 function keep(){try{localStorage.setItem(LS,JSON.stringify(Object.values(D).filter(r=>r.mine)));return true}catch{return false}}
-async function addRoute(name,ls,pts){say('Reading your route…');try{const r=await make(name,ls,pts);D[r.key]=r;menu();const kept=keep();$('pan').innerHTML='';say(kept?'':'Your route is ready, but this browser won’t save it, so add it again next time.');set({k:r.key,a:0,L:Math.min(135,r.len),rev:false})}catch(e){say(e.message=='dem'?'This route has no heights in its file, and it’s outside the lower 48 states. Try a GPX with elevation.':e.message=='short'?'That line is under a mile long.':'Something went wrong reading that route. Try exporting it again as KMZ or GPX.')}}
+async function addRoute(name,ls,pts,source){say('Reading your route…');try{const r=await make(name,ls,pts);if(source)r.src=source+'. '+r.src;D[r.key]=r;menu();const kept=keep();$('pan').innerHTML='';say(kept?'':'Your route is ready, but this browser won’t save it, so add it again next time.');set({k:r.key,a:0,L:Math.min(135,r.len),rev:false})}catch(e){say(e.message=='dem'?'This route has no heights in its file, and it’s outside the lower 48 states. Try a GPX with elevation.':e.message=='short'?'That line is under a mile long.':'Something went wrong reading that route. Try exporting it again as KMZ or GPX.')}}
 async function open(f){if(!f)return;$('pan').innerHTML='';say('Reading '+f.name+'…');let L=[],P=[];try{const buf=await f.arrayBuffer(),u=new Uint8Array(buf,0,Math.min(4,buf.byteLength)),t=u[0]==80&&u[1]==75?await unzip(buf):[new TextDecoder().decode(buf)];for(const x of t){const q=parse(x);L=L.concat(q.lines);P=P.concat(q.pts)}}catch{say('That file couldn’t be read. It needs to be a KMZ, KML or GPX.');return}
  if(!L.length){say('No line found in that file. It may hold only points, or links to other files.');return}const base=f.name.replace(/\.\w+$/,'').replace(/_/g,' ');if(L.length==1)return addRoute(L[0].name||base,L,P);
  say('');L.forEach(q=>q.d=plen(q.p));const by=L.map((q,i)=>i).sort((a,b)=>L[b].d-L[a].d).slice(0,80),tot=L.reduce((a,q)=>a+q.d,0);$('pan').innerHTML=`<label for="which"><b>${esc(f.name)}</b> has ${L.length} lines. Which should I profile?</label><div class="row"><select id="which"><option value="all">All of them, joined end to end (${fmt(tot)} mi)</option>${by.map(i=>`<option value="${i}">${esc(L[i].name||'Unnamed line')} (${L[i].d.toFixed(1)} mi)</option>`).join('')}</select><button class="b p" id="go">Add route</button><button class="b" id="no">Cancel</button></div>`;$('no').onclick=()=>$('pan').innerHTML='';$('go').onclick=()=>{const v=$('which').value;v=='all'?addRoute(base,L,P):addRoute(L[v].name||base,[L[v]],P)}}
@@ -85,9 +100,17 @@ async function boot(sv){try{idx=await(await fetch('data/index.json')).json()}cat
  $('pk').innerHTML=row.map((r,i)=>`<div><span><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span><span><span class="bar" style="width:${r.up/mu*100}%"></span><small>${fmt(Math.round(r.up/100)*100)} ft${r.gap?`, longest dry stretch ${r.gap.toFixed(0)} mi`:''}</small></span><button class="b" data-i="${i}">View</button></div>`).join('');
  $('pk').onclick=e=>{const i=e.target.dataset.i;if(i){const r=row[i];pick({k:r.key,a:r.a,L:135,days:4,rev:false,solid:false});$('trail').scrollIntoView({block:'start'})}};
  $('trail').onchange=e=>{say('');go(e.target.value)};$('start').oninput=e=>set({a:+e.target.value});$('len').oninput=e=>set({L:+e.target.value});$('ln').onchange=e=>set({L:+e.target.value||135});$('ln').onblur=$('days').onblur=()=>draw();$('days').oninput=e=>{if(+e.target.value>=1)set({days:+e.target.value})};$('solid').onchange=e=>set({solid:e.target.checked});$('flip').onclick=()=>set({rev:!S.rev});$('easy').onclick=()=>find(false);$('wet').onclick=()=>find(true);$('whole').onclick=()=>set({a:0,L:D[S.k].len});
- $('t-prof').onclick=()=>tab('prof');$('t-map').onclick=()=>tab('map');document.querySelector('[role=tablist]').onkeydown=e=>{if(/^Arrow(Left|Right)$/.test(e.key)){const v=view=='map'?'prof':'map';tab(v);$('t-'+v).focus()}};$('kmz').onclick=save;$('fit').onclick=()=>TrailMap.fit();document.querySelectorAll('[data-base]').forEach(q=>q.onclick=()=>TrailMap.setLayer(q.dataset.base));
+ for(const k of tabs)$('t-'+k).onclick=()=>tab(k);
+ document.querySelector('[role=tablist]').onkeydown=e=>{
+  if(/^Arrow(Left|Right)$/.test(e.key)){
+   e.preventDefault();
+   const v=tabs[(tabs.indexOf(view)+(e.key==='ArrowLeft'?-1:1)+tabs.length)%tabs.length];
+   tab(v);$('t-'+v).focus();
+  }
+ };
+ $('kmz').onclick=save;$('fit').onclick=()=>TrailMap.fit();document.querySelectorAll('[data-base]').forEach(q=>q.onclick=()=>TrailMap.setLayer(q.dataset.base));
  $('add').onclick=()=>$('file').click();$('file').onchange=e=>{open(e.target.files[0]);e.target.value=''};$('del').onclick=()=>{delete D[S.k];keep();menu();go('cdt_nm')};
- let dc=0;addEventListener('dragenter',e=>{if(e.dataTransfer?.types?.includes('Files')){dc++;document.body.classList.add('drag')}});addEventListener('dragleave',()=>{if(--dc<=0){dc=0;document.body.classList.remove('drag')}});addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();dc=0;document.body.classList.remove('drag');open(e.dataTransfer.files[0])});
+ let dc=0;addEventListener('dragenter',e=>{if(e.dataTransfer?.types?.includes('Files')){dc++;document.body.classList.add('drag')}});addEventListener('dragleave',()=>{if(--dc<=0){dc=0;document.body.classList.remove('drag')}});addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();dc=0;document.body.classList.remove('drag');if(view==='finder')tab('prof');open(e.dataTransfer.files[0])});
  let off=null;const mi=$('mini'),mm=e=>(e.clientX-mi.getBoundingClientRect().left)/mi.clientWidth*D[S.k].len;mi.onpointerdown=e=>{const m=mm(e);off=m>=S.a&&m<=S.a+S.L?m-S.a:S.L/2;mi.setPointerCapture(e.pointerId);set({a:m-off})};mi.onpointermove=e=>{if(off!=null)set({a:mm(e)-off})};mi.onpointerup=mi.onpointercancel=()=>off=null;
  const ro=new ResizeObserver(()=>draw());ro.observe($('big'));addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(D[k]&&k!=S.k)go(k)});window.claude?.hot?.snapshot?.(()=>({...S}));const h=location.hash.slice(1);if(sv?.k&&D[sv.k])pick(sv);else if(D[h])go(h);else pick({})}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);

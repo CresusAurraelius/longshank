@@ -18,7 +18,7 @@ button,input,select,summary{font:inherit;color:inherit}:focus-visible{outline:3p
 .scroll{overflow-x:auto}.b,select,input[type=number]{min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);background:var(--bg);border-radius:4px}.b{cursor:pointer}.b:disabled{opacity:.4;cursor:default}.b.p{background:var(--ink);color:var(--bg)}
 @media(max-width:600px){table{font-size:14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
+</style><link rel="stylesheet" href="finder.css?v=1"></head><body>
 <style>
 header{padding:26px 0 6px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}#trail{flex:1 1 280px;max-width:460px;font-weight:600}
 svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--ink);font-size:13px}svg .m{fill:var(--mut)}#big{height:380px}#mini{height:86px;cursor:grab;touch-action:none}
@@ -32,14 +32,69 @@ svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--ink);font-si
 body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;display:grid;place-items:center;background:var(--pick);color:var(--bg);font:600 44px/1.1 "Barlow Condensed",sans-serif;text-align:center;opacity:.94;z-index:9}
 @media(max-width:640px){.st{grid-template-columns:repeat(2,minmax(0,1fr))}#big{height:320px}.ct input[type=range]{width:150px}}
 </style>
-<div class="w"><header><h1><span id="count">27</span> long trails, one sliding window</h1><p>Pick a trail, then drag the purple window to see the climb, the daily splits and, where it’s known, the water. See the stretch on a map, export it as a KMZ, or add your own route.</p></header>
-<div class="row"><label for="trail" style="position:absolute;clip-path:inset(50%)">Trail</label><select id="trail"></select><button class="b p" id="add">Add your own KMZ, KML or GPX</button><button class="b" id="del" hidden>Remove this route</button><input type="file" id="file" accept=".kmz,.kml,.gpx" hidden></div>
+<div class="w"><header><h1><span class="finder-title">Four Corners Route Finder</span><span><span id="count">27</span> long trails, one sliding window</span></h1><p>Pick a trail, then drag the purple window to see the climb, the daily splits and, where it’s known, the water. See the stretch on a map, export it as a KMZ, or add your own route.</p></header>
+<div id="route-controls"><div class="row"><label for="trail" style="position:absolute;clip-path:inset(50%)">Trail</label><select id="trail"></select><button class="b p" id="add">Add your own KMZ, KML or GPX</button><button class="b" id="del" hidden>Remove this route</button><input type="file" id="file" accept=".kmz,.kml,.gpx" hidden></div>
 <div id="pan"></div><p id="msg" role="status"></p>
 <div class="st" id="st"></div>
-<div class="tabs"><div role="tablist" aria-label="View"><button role="tab" id="t-prof" aria-controls="p-prof" aria-selected="true">Profile</button><button role="tab" id="t-map" aria-controls="p-map" aria-selected="false" tabindex="-1">Map</button></div><button class="b" id="kmz">Export this stretch as KMZ</button></div>
+</div><div class="tabs"><div role="tablist" aria-label="View"><button role="tab" id="t-prof" aria-controls="p-prof" aria-selected="true">Profile</button><button role="tab" id="t-map" aria-controls="p-map" aria-selected="false" tabindex="-1">Map</button><button role="tab" id="t-finder" aria-controls="p-finder" aria-selected="false" tabindex="-1">Route Finder</button></div><button class="b" id="kmz">Export this stretch as KMZ</button></div>
 <div id="p-prof" role="tabpanel" aria-labelledby="t-prof"><svg id="big" role="img" aria-label="Elevation profile of the selected stretch"></svg></div>
 <div id="p-map" role="tabpanel" aria-labelledby="t-map" hidden><div id="map"></div><div class="lay"><div role="group" aria-label="Map type"><button data-base="topo" aria-pressed="true">Topo</button><button data-base="sat" aria-pressed="false">Satellite</button></div><button id="fit">Zoom to stretch</button></div></div>
-<div class="key" id="key"></div>
+<section id="p-finder" role="tabpanel" aria-labelledby="t-finder" hidden>
+  <div class="row finder-head">
+    <select id="f-place" aria-label="Go to area">
+      <option value="36.11,-106.807,36.02782,-106.84677">San Pedro Parks · NM</option>
+      <option value="35.86,-105.73">Pecos · NM</option>
+      <option value="35.85,-106.57">Jemez · NM</option>
+      <option value="34.39,-111.30">Mogollon Rim · AZ</option>
+      <option value="37.53,-106.85">San Juans · CO</option>
+      <option value="40.76,-110.38">High Uintas · UT</option>
+      <option value="custom">Other coordinates…</option>
+    </select>
+    <input id="f-coords" type="text" aria-label="Center latitude, longitude" placeholder="36.11, -106.80" hidden>
+    <button class="b" id="f-go" hidden>Go</button>
+    <select id="f-source" aria-label="Trail network"><option value="osm">OpenStreetMap</option><option value="fs">Forest Service</option></select>
+    <button class="b" id="f-file">Open .lsdb</button><input type="file" id="f-input" accept=".lsdb" hidden>
+    <span id="f-db">San Pedro sample</span>
+  </div>
+  <div class="finder-layout">
+    <div class="f-options">
+      <div class="f-switch" role="group" aria-label="Trip type"><button id="f-loop" aria-pressed="true">Loop</button><button id="f-thru" aria-pressed="false">Thru</button></div>
+      <div class="row"><label>Min mi <input type="number" min="1" max="500" value="10" id="f-min"></label><label>Max mi <input type="number" min="1" max="500" value="45" id="f-max"></label></div>
+      <label id="f-stem-row">Shared approach <output for="f-stem"></output><input type="range" min="0" max="6" step=".25" value="2.5" id="f-stem"></label>
+      <label>Track &amp; road limit <output for="f-road"></output><input type="range" min="0" max="40" step=".5" value="0" id="f-road"></label>
+      <label><input id="f-gap" type="checkbox"> Allow gaps up to 12 m</label>
+      <button class="b p" id="f-search">Find routes</button>
+      <div class="f-rank">Rank by</div>
+      <label>Remoteness <output for="f-remote"></output><input id="f-remote" type="range" value="55"></label>
+      <label>Trail quality <output for="f-quality"></output><input id="f-quality" type="range" value="40"></label>
+      <label>Distance from start <output for="f-reach"></output><input id="f-reach" type="range" value="65"></label>
+      <label>New terrain <output for="f-space"></output><input id="f-space" type="range" value="80"></label>
+    </div>
+    <div class="f-view">
+      <div class="row"><div class="f-switch" role="group" aria-label="Map click action">
+        <button id="f-start" aria-pressed="true">Start</button><button id="f-end" aria-pressed="false" hidden>Pickup</button><button id="f-inspect" aria-pressed="false">Inspect</button>
+      </div><button class="b" id="f-auto" hidden>Any pickup</button><button id="f-load" class="b">Load map area</button></div>
+      <div id="finder-map" aria-label="Trail network and route"></div>
+      <div class="f-key"><span>Trail</span><span>Two-track</span><span>Forest road</span><span>Excluded</span><span id="f-selected">Selected</span></div>
+      <div id="f-paint" class="row" hidden>
+        <select id="f-color" aria-label="Color route by"><option value="plain">Solid route</option><option value="remote">Miles from roads</option><option value="quality">Trail quality</option></select>
+        <div id="f-scale"></div>
+      </div>
+      <p id="f-status" role="status"></p>
+      <div id="f-result" hidden><strong id="f-summary"></strong><div id="f-names"></div>
+      <div class="row"><button class="b p" id="f-profile">Open in Profile</button><button class="b" id="f-gpx">Save GPX</button></div></div>
+    </div>
+  </div>
+  <div id="f-list"></div>
+  <details class="f-help"><summary>Coverage, scoring and limitations</summary>
+    <p>Pan and load an area, then click near a trail to set your start. For a thru hike, choose a pickup or let the search suggest ends near mapped roads. Confirm access yourself. Changing the network or limits requires another search. Ranking sliders update instantly.</p>
+    <p>The local file stays in this browser. The sample covers San Pedro Parks. For the full four-state pack see <a href="https://github.com/CresusAurraelius/longshank/tree/feature/trail-finder#route-finder">the database guide</a>. Switch networks to compare alignments. Each search uses only one source.</p>
+    <p>Remote miles measure average straight-line distance to a mapped vehicle route, capped at 5 miles. Quality estimates use trail visibility, smoothness, difficulty and Forest Service development class, including nearby trail matches. These are proxies for tread, and do not describe current conditions. Unknown miles get neutral weight. New terrain rewards wider loops and penalizes nearby returns. Search is bounded and may miss better trips.</p>
+    <p>Check junctions, open roads, permission, seasonal restrictions and current tread. Gray lines are excluded. Red pins mark inferred connections. Only gap-free routes can go into Profile. No water inventory is inferred.</p>
+    <p>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) via Geofabrik · USDA Forest Service TrailNFS and RoadCore.</p>
+  </details>
+</section>
+<div id="route-info"><div class="key" id="key"></div>
 <svg id="mini" role="img" aria-label="Whole trail with the selected stretch"></svg>
 <div class="ct"><label>Start <input type="range" id="start" min="0" step="0.5"></label><label>Length <input type="range" id="len" min="5" step="1"><input type="number" id="ln" min="1" step="1" aria-label="Length in miles"> mi</label><label>Days <input type="number" id="days" min="1" max="250" step="1"></label><label id="sl"><input type="checkbox" id="solid"> Only count stronger water sources</label></div>
 <div class="row"><button class="b" id="easy">Find least climbing</button><button class="b" id="wet">Find shortest dry gap</button><button class="b" id="flip">Reverse direction</button><button class="b" id="whole">Whole trail</button></div>
@@ -52,9 +107,10 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
 <p>If your file has no heights, the page looks them up in open terrain tiles, sending only which map squares it needs. If that fails, it uses a built-in elevation map of the lower 48 states. Any placemark near your line with a name like “spring”, “creek” or “tank” shows up as water.</p>
 <p>These well-known routes aren’t built in, because I found no complete open track: Hayduke Trail, Grand Enchantment Trail, Northern New Mexico Loop, Florida Trail, Benton MacKaye Trail, Tahoe Rim Trail and Wonderland Trail. If you have a file for one, add it above.</p>
 <h2>How far to trust this</h2>
-<p><b>For planning, not navigation.</b> Lines and water data are several years old in places, and closures aren’t shown. Check current maps and water reports before you go.</p>
+</div><p><b>For planning, not navigation.</b> Lines and water data are several years old in places, and closures aren’t shown. Check current maps and water reports before you go.</p>
 <p><b>Climb:</b> terrain comes from a grid of 217 m or coarser, with bumps under 10 ft ignored. The Colorado Trail comes out at 91,600 ft, against about 89,000 ft published. In the Midwest and East the grid is coarser still, so climb reads low where marked. Added routes use 60 m terrain tiles, or a 435 m grid if those can’t be reached.</p>
 <p><b>Modelled streams:</b> these mark where terrain funnels at least 1 square kilometre of land toward the trail. They miss springs and lakes, and small streams may be dry by late summer.</p>
 <p style="font-size:14px;color:var(--mut);padding-bottom:40px;max-width:none">Elevation: © DLR/ESA Copernicus DEM GLO-90; Terrain Tiles on AWS (Mapzen, with USGS 3DEP, SRTM and GMTED2010 data) for added routes; Appalachian Trail heights from the SectionsHiked project. Each trail’s sources are listed under its profile. OpenStreetMap-based lines are © OpenStreetMap contributors, under the ODbL. This page isn’t affiliated with any trail association.</p></div>
-<script src="map.js?v=2"></script>
-<script src="app.js?v=2"></script></body></html>
+<script src="map.js?v=3"></script>
+<script src="finder.js?v=1"></script>
+<script src="app.js?v=3"></script></body></html>

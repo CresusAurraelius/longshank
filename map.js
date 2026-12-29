@@ -198,5 +198,5 @@ const TrailMap = (() => {
     tip.setLatLng(best).setContent(box).addTo(map);
   }
   function setLayer(b) { base = b; if (map) setBase(); }
-  return { pack, kmz, show, fit, setLayer };
+  return { pack, kmz, show, fit, setLayer, lib };
 })();
