@@ -1,46 +1,70 @@
 // UI for the Route Finder tab. Local files are sliced in the worker, never uploaded.
 const Finder=(()=>{
   const $=key=>document.getElementById('f-'+key), num=key=>Number($(key).value);
-  let map,network,marks,route,worker,file,box,profile;
-  let start,end,loop=true,mode='start',routes=[],selected,current,baseMessage='',pending=false;
+  let map,network,marks,route,worker,file,box,profile,loaded=false;
+  let start,end,objective,loop=true,mode='start',routes=[],selected,current,baseMessage='',pending=false;
   const colors={trail:'#06796e',fstrail:'#06796e',track:'#b56814',forest:'#365aae',fsroad:'#365aae'};
   const status=msg=>$('status').textContent=msg;
   const mi=x=>x.toFixed(1)+' mi';
   const pin=p=>[p.y,p.x];
   const pt=p=>({x:p.lng,y:p.lat});
   const xy=p=>p.map(x=>x.toFixed(4)).join(', ');
-  function reset(){
+
+  function showEmpty(msg='Click Find routes to see suggestions here.'){
+    $('count').textContent='';
+    const p=document.createElement('p');
+    p.className='f-empty';p.textContent=msg;
+    $('list').replaceChildren(p);
+  }
+  function reset(msg){
     current=selected=null;routes=[];
-    $('paint').hidden=$('result').hidden=true;$('list').replaceChildren();
+    $('paint').hidden=$('result').hidden=true;
     route.clearLayers();
+    showEmpty(msg);
   }
   function pressed(id,on){$(id).setAttribute('aria-pressed',on)}
   function action(id){
     mode=id;
-    for(const k of ['start','end','inspect'])pressed(k,id===k);
+    for(const k of ['start','obj','end','inspect'])pressed(k,id===k);
     map.getContainer().style.cursor=id==='inspect'?'':'crosshair';
-    status(id==='inspect'?'Click a mapped line to inspect its source.':'Click near a trail to set your '+(id==='start'?'start.':'pickup.'));
+    const hints={
+      inspect:'Click a mapped line to inspect its source.',
+      start:'Click near a trail to set your start.',
+      obj:'Click anywhere on the map (on or off trail) to set your objective.',
+      end:'Click near a trail to set your pickup.'
+    };
+    status(hints[id]);
   }
-  function marker(where,color,label,layer=marks){
-    L.circleMarker(where,{color:'white',weight:2,fillColor:color,fillOpacity:1,radius:7})
+  function marker(where,color,label,layer=marks,radius=7){
+    L.circleMarker(where,{color:'white',weight:2,fillColor:color,fillOpacity:1,radius})
       .bindTooltip(label).addTo(layer);
   }
   function pins(){
     marks.clearLayers();
     if(start)marker(pin(start),'#122f27','Start');
+    if(objective)marker(pin(objective),'#0077b6','Objective',marks,8);
     if(!loop && end)marker(pin(end),'#cc5720','Pickup');
+    $('clear-obj').hidden=!objective;
   }
   function busy(on){
     pending=on;
-    for(const k of ['load','search','file','source','place','go','gap','thru','loop','auto','road','min','max','stem'])
+    for(const k of ['load','search','file','source','place','go','gap','thru','loop','auto','clear-obj','road','connect','min','max','min-range','max-range','stem'])
       $(k).disabled=on;
   }
   function setPoint(p){
     if(pending || mode==='inspect')return;
     reset();
-    if(mode==='start')start=pt(p);else end=pt(p);
+    if(mode==='start')start=pt(p);
+    else if(mode==='obj')objective=pt(p);
+    else end=pt(p);
     pins();
-    status((mode==='start'?'Start':'Pickup')+' at '+xy(pin(mode==='start'?start:end))+'. Select Find routes.');
+    if(mode==='obj'){
+      const extra=loop?'Route will straight-line from the nearest trail and continue on a loop.':
+        (end?'Route will visit the objective and continue to Pickup.':'Route will end at this objective (or add a Pickup to continue past it).');
+      status('Objective at '+xy(pin(objective))+'. '+extra+' Select Find routes.');
+    }else{
+      status((mode==='start'?'Start':'Pickup')+' at '+xy(pin(mode==='start'?start:end))+'. Select Find routes.');
+    }
   }
   function showNetwork(rows){
     network.clearLayers();
@@ -58,36 +82,55 @@ const Finder=(()=>{
     }
     status(rows.length.toLocaleString()+' mapped pieces. '+(start?'Select Find routes.':'Click near a trail to set your start.'));
   }
+  function attachWorker(){
+    worker?.terminate();
+    worker=new Worker('finder-worker.js?v=2');
+    worker.onerror=()=>{busy(false);loaded=false;status('Could not read the network. Reload the map area.')};
+  }
   function load(demo=false,run=false){
     reset();network.clearLayers();pins();
     const b=map.getBounds();
     box=demo?[-106.935,36.01,-106.70,36.235]:[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];
-    worker?.terminate();
-    worker=new Worker('finder-worker.js?v=1');
+    loaded=false;
+    attachWorker();
     busy(true);status('Reading local map data…');
-    worker.onerror=()=>{busy(false);status('Could not read the network. Reload the map area.')};
     worker.onmessage=({data:m})=>{
       if(m.type==='line'){if(selected?.id===m.id)showLine(m);return}
       busy(false);
-      if(m.type==='error'){status(m.message);return}
+      if(m.type==='error'){status(m.message);showEmpty(m.message);return}
       if(m.type==='loaded'){
+        loaded=true;
         showNetwork(m.display);
         if(run){run=false;search()}
       }else{
         routes=m.routes;
-        if(!routes.length){status('No matches. Try a wider mileage range, another pin or a larger map area.'+(m.limited?' Search limit reached.':''));return}
+        if(!routes.length){
+          const msg='No matches. Try a wider mileage range, more trailless connector distance, another pin or a larger map area.'+(m.limited?' Search limit reached.':'');
+          status(msg);showEmpty('No matching routes found.');return;
+        }
+        const spurNote=objective && m.spur>=0.005?' · '+mi(m.spur)+' off-trail to objective':'';
         baseMessage=routes.length.toLocaleString()+' candidates'+(m.limited?' · search limit reached':'')+
-          ' · snapped start '+xy(m.origin)+' · check vehicle access';
+          ' · snapped start '+xy(m.origin)+spurNote+' · check access';
         status(baseMessage);rank();
       }
     };
-    worker.postMessage({type:'load',box,file,agency:$('source').value==='fs',road:num('road'),gaps:$('gap').checked});
+    worker.postMessage({type:'load',box,file,agency:$('source').value==='fs',road:num('road'),gaps:$('gap').checked,connect:num('connect')});
+  }
+  function rebuild(){
+    if(!loaded || !worker){
+      const isDemo=$('place').value.startsWith('36.11') && map.getZoom()===11 && Math.abs(map.getCenter().lng+106.807)<.01 && Math.abs(map.getCenter().lat-36.11)<.01;
+      return load(isDemo);
+    }
+    reset('Limits changed. Click Find routes.');
+    busy(true);status('Updating trail network…');
+    worker.postMessage({type:'rebuild',agency:$('source').value==='fs',road:num('road'),gaps:$('gap').checked,connect:num('connect')});
   }
   function search(){
     if(!start)return status('Click near a trail to place a start.');
     if(num('min')<1||num('max')<num('min')||num('max')>500)return status('Choose 1 to 500 miles with minimum ≤ maximum.');
-    busy(true);reset();status('Searching connected trails…');
-    worker.postMessage({type:'search',start,end,loop,min:num('min'),max:num('max'),stem:num('stem'),road:num('road')});
+    busy(true);reset('Searching…');status('Searching connected trails…');
+    worker.postMessage({type:'search',start,end,objective,loop,min:num('min'),max:num('max'),
+      stem:num('stem'),road:num('road'),connect:num('connect')});
   }
   function rank(){
     if(!routes.length)return;
@@ -96,22 +139,29 @@ const Finder=(()=>{
       const reach=loop?r.reach:r.sep;
       const space=Math.sqrt(r.area)-r.close-r.repeat-(loop?0:Math.max(0,r.len-2*r.sep)*.4);
       r.score=.23*(r.len-r.repeat)+3*weight('reach')*reach+1.8*weight('space')*space
-        +10*weight('remote')*r.remote+18*weight('quality')*r.quality-.25*r.road-(r.gap?2+r.gap/10:0);
+        +10*weight('remote')*r.remote+18*weight('quality')*r.quality-.25*r.road
+        -.5*(r.bushwhack||0)-(r.gap?2+r.gap/10:0);
     }
     routes.sort((a,b)=>b.score-a.score);
     const picks=[];
     for(const r of routes){
       if(picks.some(p=>r.edges.reduce((v,[id,d])=>v+(p.ids.has(id)?d:0),0)>.78*Math.min(p.len,r.len)))continue;
       r.ids=new Set(r.edges.map(([id])=>id));picks.push(r);
-      if(picks.length===6)break;
+      if(picks.length===18)break;
     }
+    $('count').textContent=picks.length+' of '+routes.length.toLocaleString();
     $('list').replaceChildren();
     picks.forEach((r,j)=>{
       const btn=document.createElement('button'),title=document.createElement('b'),sub=document.createElement('small');
       btn.className='f-choice';
       title.textContent=(loop?'Loop ':'Thru ')+(j+1)+' · '+mi(r.len);
-      sub.textContent=mi(loop?r.reach:r.sep)+(loop?' reach':' apart')+' · '+mi(r.remote)+' from roads'+
-         (r.gap?' · check gaps':'');
+      const off=(r.bushwhack||0)+(r.objSpur||0);
+      sub.textContent=[
+        mi(loop?r.reach:r.sep)+(loop?' reach':' apart'),
+        mi(r.remote)+' from roads',
+        off>=0.05?mi(off)+' off-trail':'',
+        r.gap?'check gaps':''
+      ].filter(Boolean).join(' · ');
       btn.append(title,sub);
       btn.onclick=()=>{
         for(const item of $('list').children)item.setAttribute('aria-pressed',item===btn);
@@ -124,20 +174,33 @@ const Finder=(()=>{
   }
   function paint(m){
     const metric=$('color').value,solid=metric==='plain';
-    const labels=metric==='quality'?['Unknown / road','Rough','Intermediate','More developed']:['','<½','½–1','1–2','2+ mi'];
-    const colors=['#77737a','#bd3533','#e89000','#097448','#2442bc'];
+    const labels=metric==='quality'?['Unknown / road / off-trail','Rough','Intermediate','More developed']:['','<½','½–1','1–2','2+ mi'];
+    const palette=['#77737a','#bd3533','#e89000','#097448','#2442bc'];
     $('paint').hidden=false;$('selected').hidden=!solid;
     $('scale').replaceChildren();route.clearLayers();
-    const stroke=(path,color,weight)=>L.polyline(path,{interactive:false,color,weight,opacity:1}).addTo(route);
+    const stroke=(path,color,weight,extra={})=>L.polyline(path,{interactive:false,color,weight,opacity:1,...extra}).addTo(route);
     stroke(m.parts,'white',8);
-    if(solid)stroke(m.parts,'#a321ae',4);
-    else{
+    if(solid){
+      const trailRuns=[];
+      m.parts.forEach((part,k)=>{
+        const off=m.off?.[k]||[];
+        for(let i=0;i<part.length-1;){
+          if(off[i]){i++;continue}
+          let j=i+1;
+          while(j<part.length-1 && !off[j])j++;
+          trailRuns.push(part.slice(i,j+1));
+          i=j;
+        }
+      });
+      if(trailRuns.length)stroke(trailRuns,'#a321ae',4);
+    }else{
       const groups=labels.map(()=>[]);
       m.parts.forEach((part,k)=>{
-        const levels=m[metric][k];
+        const levels=m[metric][k], off=m.off?.[k]||[];
         for(let i=0;i<levels.length;){
+          if(off[i]){i++;continue}
           let j=i+1;
-          while(j<levels.length && levels[i]===levels[j])j++;
+          while(j<levels.length && !off[j] && levels[i]===levels[j])j++;
           groups[levels[i]].push(part.slice(i,j+1));
           i=j;
         }
@@ -145,12 +208,19 @@ const Finder=(()=>{
       labels.forEach((label,i)=>{
         if(!label)return;
         const item=document.createElement('span');
-        item.textContent=label;item.style.borderColor=colors[i];$('scale').append(item);
-        if(groups[i].length)stroke(groups[i],colors[i],5);
+        item.textContent=label;item.style.borderColor=palette[i];$('scale').append(item);
+        if(groups[i].length)stroke(groups[i],palette[i],5);
       });
     }
+    // Render intentional straight-line trailless connectors and objective spurs as crisp dashed orange lines.
+    for(const seg of m.offtrail||[]){
+      const label=(seg.kind==='objective'?'Off-trail to objective':'Trailless connector')+' · '+mi(seg.len);
+      L.polyline(seg.pts,{color:'#d95f02',weight:4.5,opacity:1,dashArray:'8 7'})
+        .bindTooltip(label).addTo(route);
+    }
     marker(m.parts[0][0],'#12352d','Trail start',route);
-    if(!loop)marker(selected.end,'#cc5720','Check pickup access',route);
+    if(objective)marker(pin(objective),'#0077b6','Objective',route,8);
+    if(!loop && (!objective || end))marker(selected.end,'#cc5720','Check pickup access',route);
     for(const p of m.gaps)marker(p,'red','Unverified connection',route);
   }
   function showLine(m){
@@ -159,16 +229,25 @@ const Finder=(()=>{
     const bounds=L.latLngBounds(pts);
     if(!map.getBounds().contains(bounds))map.fitBounds(bounds,{padding:[16,16],animate:false,maxZoom:15});
     const known=r.known?Math.max(1,Math.round(100*r.known))+'% with tread estimates · '+(r.quality/r.known>.25?'better tread':r.quality/r.known<-.25?'rougher tread':'mixed tread'):'tread unknown';
-    $('summary').textContent=[mi(r.len),mi(r.remote)+' avg to roads',known,mi(r.road)+' road/track',mi(r.repeat)+' repeated',
+    $('summary').textContent=[mi(r.len),mi(r.remote)+' avg to roads',known,
+      r.road?mi(r.road)+' road/track':'',
+      r.bushwhack?mi(r.bushwhack)+' trailless connector':'',
+      r.objSpur?mi(r.objSpur)+' objective spur':'',
+      r.repeat?mi(r.repeat)+' repeated':'',
       r.gap?'Check '+r.gap.toFixed(1)+' m of gaps':''].filter(Boolean).join(' · ');
-    $('names').textContent=(loop?'':'Pickup '+xy(r.end)+' · ')+m.names.join(' → ');
+    const endLabel=loop?'':(objective && !end?'Objective '+xy(r.end)+' · ':'Pickup '+xy(r.end)+' · ');
+    $('names').textContent=endLabel+m.names.join(' → ');
     $('result').hidden=false;$('profile').disabled=!!r.gap;
   }
   function save(){
     if(!current)return;
     const point=(p,tag)=>'<'+tag+' lat="'+Number(p[0])+'" lon="'+Number(p[1])+'"';
     let xml='<gpx version="1.1" creator="Longshank" xmlns="http://www.topografix.com/GPX/1/1">';
+    if(objective)xml+=point(pin(objective),'wpt')+'><name>Objective</name></wpt>';
     for(const p of current.gaps)xml+=point(p,'wpt')+'><name>Check gap</name></wpt>';
+    for(const seg of current.offtrail||[]){
+      if(seg.kind==='bushwhack')xml+=point(seg.pts[0],'wpt')+'><name>Trailless connector ('+mi(seg.len)+')</name></wpt>';
+    }
     xml+='<trk><name>Longshank '+mi(selected.len)+'</name>';
     for(const part of current.parts){
       xml+='<trkseg>';
@@ -190,8 +269,36 @@ const Finder=(()=>{
     const [y,x,sy,sx]=(custom?$('coords').value:$('place').value).split(',').map(Number);
     if(!(y>=31&&y<42.2&&x>=-115.3&&x<=-101.9))return status('Enter latitude, longitude inside the four-state region.');
     map.setView([y,x],11,{animate:false});
-    start=sy&&sx?{y:sy,x:sx}:null;end=null;action('start');
+    start=sy&&sx?{y:sy,x:sx}:null;end=null;objective=null;action('start');
     load(!!sy,!!sy);
+  }
+  function syncMinMax(which,fromRange){
+    const minEl=$('min'),maxEl=$('max'),minR=$('min-range'),maxR=$('max-range');
+    if(fromRange){
+      let lo=Number(minR.value), hi=Number(maxR.value);
+      if(which==='min' && lo>hi){hi=lo;maxR.value=hi}
+      if(which==='max' && hi<lo){lo=hi;minR.value=lo}
+      minEl.value=lo;maxEl.value=hi;
+    }else{
+      const raw=Number($(which).value);
+      if(!Number.isFinite(raw)||raw<1)return;
+      const clamped=Math.min(500,Math.max(1,Math.round(raw)));
+      const slider=$(which+'-range');
+      if(clamped>Number(slider.max))slider.max=clamped;
+      slider.value=clamped;
+    }
+  }
+  function commitMinMax(which){
+    const minEl=$('min'),maxEl=$('max'),minR=$('min-range'),maxR=$('max-range');
+    let lo=Math.min(500,Math.max(1,Math.round(Number(minEl.value)||1)));
+    let hi=Math.min(500,Math.max(1,Math.round(Number(maxEl.value)||lo)));
+    if(which==='min' && lo>hi)hi=lo;
+    if(which==='max' && hi<lo)lo=hi;
+    minEl.value=lo;maxEl.value=hi;
+    minR.max=Math.max(150,lo);maxR.max=Math.max(150,hi);
+    minR.value=lo;maxR.value=hi;
+    reset('Limits changed. Click Find routes.');
+    status('Limits changed. Find routes again.');
   }
   function init(){
     map=L.map('finder-map',{preferCanvas:true,maxZoom:18}).setView([36.11,-106.807],11);
@@ -206,17 +313,18 @@ const Finder=(()=>{
     $('input').onchange=()=>{
       const f=$('input').files[0];if(!f)return;
       file=f;$('input').value='';$('db').textContent=f.name;
-      if($('place').selectedIndex && $('place').value!=='custom')place();else $('source').onchange();
+      if($('place').selectedIndex && $('place').value!=='custom')place();else load();
     };
     $('load').onclick=()=>load();
-    $('source').onchange=$('gap').onchange=()=>load($('place').value.startsWith('36.11') && map.getZoom()===11 && Math.abs(map.getCenter().lng+106.807)<.01 && Math.abs(map.getCenter().lat-36.11)<.01);
-    for(const k of ['start','end','inspect'])$(k).onclick=()=>action(k);
+    $('source').onchange=$('gap').onchange=rebuild;
+    for(const k of ['start','obj','end','inspect'])$(k).onclick=()=>action(k);
     for(const k of ['loop','thru'])$(k).onclick=()=>{
       loop=k==='loop';pressed('loop',loop);pressed('thru',!loop);
       $('end').hidden=$('auto').hidden=loop;$('stem-row').hidden=!loop;
-      reset();pins();action(loop||!start?'start':'end');
+      reset();pins();action(loop||!start?'start':(objective?'start':'end'));
     };
-    $('auto').onclick=()=>{end=null;reset();pins();status('Search for potential pickups near roads. Verify access.')};
+    $('clear-obj').onclick=()=>{objective=null;reset();pins();status('Objective cleared. Select Find routes.')};
+    $('auto').onclick=()=>{end=null;reset();pins();status(objective?'Route will end at your objective.':'Search for potential pickups near roads. Verify access.')};
     $('search').onclick=search;
     $('color').onchange=()=>{if(current)paint(current)};
     $('gpx').onclick=save;
@@ -225,18 +333,24 @@ const Finder=(()=>{
       const name=(loop?'Loop':'Thru')+' · '+mi(selected.len)+' · '+current.names[0];
       profile(name,current.parts[0].map(([y,x])=>[x,y,NaN]),$('source').value==='fs'?'USDA Forest Service':'© OpenStreetMap contributors (ODbL) and USDA Forest Service');
     };
-    for(const k of ['stem','road','remote','quality','reach','space']){
-      const control=$(k),limit=k==='stem'||k==='road';
+    for(const k of ['min','max']){
+      $(k+'-range').oninput=()=>syncMinMax(k,true);
+      $(k+'-range').onchange=()=>commitMinMax(k);
+      $(k).oninput=()=>syncMinMax(k,false);
+      $(k).onchange=()=>commitMinMax(k);
+    }
+    for(const k of ['stem','road','connect','remote','quality','reach','space']){
+      const control=$(k),limit=k==='stem'||k==='road'||k==='connect';
       control.oninput=()=>{
-        control.previousElementSibling.textContent=limit?num(k)+' mi':num(k);
+        const v=num(k);
+        control.previousElementSibling.textContent=k==='connect'?(v?v+' mi':'Off'):(limit?v+' mi':v);
         if(!limit)rank();
       };
       control.oninput();
     }
-    for(const k of ['min','max','stem','road'])$(k).onchange=()=>{
-      reset();status('Limits changed. Find routes again.');
-      if(k==='road')$('source').onchange();
-    };
+    $('stem').onchange=()=>{reset('Limits changed. Click Find routes.');status('Limits changed. Find routes again.')};
+    $('road').onchange=$('connect').onchange=rebuild;
+    showEmpty();
   }
   async function show(callback){
     profile=callback;

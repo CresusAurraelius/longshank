@@ -18,7 +18,7 @@ button,input,select,summary{font:inherit;color:inherit}:focus-visible{outline:3p
 .scroll{overflow-x:auto}.b,select,input[type=number]{min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);background:var(--bg);border-radius:4px}.b{cursor:pointer}.b:disabled{opacity:.4;cursor:default}.b.p{background:var(--ink);color:var(--bg)}
 @media(max-width:600px){table{font-size:14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="finder.css?v=1"></head><body>
+</style><link rel="stylesheet" href="finder.css?v=2"></head><body>
 <style>
 header{padding:26px 0 6px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}#trail{flex:1 1 280px;max-width:460px;font-weight:600}
 svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--ink);font-size:13px}svg .m{fill:var(--mut)}#big{height:380px}#mini{height:86px;cursor:grab;touch-action:none}
@@ -59,9 +59,17 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
   <div class="finder-layout">
     <div class="f-options">
       <div class="f-switch" role="group" aria-label="Trip type"><button id="f-loop" aria-pressed="true">Loop</button><button id="f-thru" aria-pressed="false">Thru</button></div>
-      <div class="row"><label>Min mi <input type="number" min="1" max="500" value="10" id="f-min"></label><label>Max mi <input type="number" min="1" max="500" value="45" id="f-max"></label></div>
+      <div class="f-range-pair">
+        <div class="f-range-head"><label for="f-min-range">Min miles</label><span class="f-num-wrap"><input type="number" min="1" max="500" step="1" value="10" id="f-min" aria-label="Minimum miles"><span>mi</span></span></div>
+        <input type="range" min="1" max="150" step="1" value="10" id="f-min-range">
+      </div>
+      <div class="f-range-pair">
+        <div class="f-range-head"><label for="f-max-range">Max miles</label><span class="f-num-wrap"><input type="number" min="1" max="500" step="1" value="45" id="f-max" aria-label="Maximum miles"><span>mi</span></span></div>
+        <input type="range" min="1" max="150" step="1" value="45" id="f-max-range">
+      </div>
       <label id="f-stem-row">Shared approach <output for="f-stem"></output><input type="range" min="0" max="6" step=".25" value="2.5" id="f-stem"></label>
       <label>Track &amp; road limit <output for="f-road"></output><input type="range" min="0" max="40" step=".5" value="0" id="f-road"></label>
+      <label>Trailless connector <output for="f-connect"></output><input type="range" min="0" max="10" step=".5" value="0" id="f-connect"></label>
       <label><input id="f-gap" type="checkbox"> Allow gaps up to 12 m</label>
       <button class="b p" id="f-search">Find routes</button>
       <div class="f-rank">Rank by</div>
@@ -71,11 +79,11 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
       <label>New terrain <output for="f-space"></output><input id="f-space" type="range" value="80"></label>
     </div>
     <div class="f-view">
-      <div class="row"><div class="f-switch" role="group" aria-label="Map click action">
-        <button id="f-start" aria-pressed="true">Start</button><button id="f-end" aria-pressed="false" hidden>Pickup</button><button id="f-inspect" aria-pressed="false">Inspect</button>
-      </div><button class="b" id="f-auto" hidden>Any pickup</button><button id="f-load" class="b">Load map area</button></div>
+      <div class="row f-toolbar"><div class="f-switch" role="group" aria-label="Map click action">
+        <button id="f-start" aria-pressed="true">Start</button><button id="f-obj" aria-pressed="false">Objective</button><button id="f-end" aria-pressed="false" hidden>Pickup</button><button id="f-inspect" aria-pressed="false">Inspect</button>
+      </div><button class="b" id="f-clear-obj" hidden>Clear objective</button><button class="b" id="f-auto" hidden>Any pickup</button><button id="f-load" class="b">Load map area</button></div>
       <div id="finder-map" aria-label="Trail network and route"></div>
-      <div class="f-key"><span>Trail</span><span>Two-track</span><span>Forest road</span><span>Excluded</span><span id="f-selected">Selected</span></div>
+      <div class="f-key"><span>Trail</span><span>Two-track</span><span>Forest road</span><span>Excluded</span><span class="f-key-off">Off-trail / connector</span><span id="f-selected">Selected</span></div>
       <div id="f-paint" class="row" hidden>
         <select id="f-color" aria-label="Color route by"><option value="plain">Solid route</option><option value="remote">Miles from roads</option><option value="quality">Trail quality</option></select>
         <div id="f-scale"></div>
@@ -84,8 +92,44 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
       <div id="f-result" hidden><strong id="f-summary"></strong><div id="f-names"></div>
       <div class="row"><button class="b p" id="f-profile">Open in Profile</button><button class="b" id="f-gpx">Save GPX</button></div></div>
     </div>
+    <aside class="f-routes" aria-label="Suggested routes">
+      <div class="f-routes-head"><strong>Suggested routes</strong><span id="f-count"></span></div>
+      <div id="f-list"></div>
+    </aside>
   </div>
-  <div id="f-list"></div>
+  <section class="f-guide" aria-label="Slider and control guide">
+    <h2>What the sliders &amp; pins mean</h2>
+    <div class="f-guide-grid">
+      <div>
+        <h3>Route limits &amp; connectors</h3>
+        <dl>
+          <dt>Min &amp; Max miles</dt>
+          <dd>Sets the total route distance range (including any straight-line trailless connectors or objective spurs). Drag the sliders for quick tuning, or type any number from 1 to 500 mi to override.</dd>
+          <dt>Shared approach <span>(Loop mode)</span></dt>
+          <dd>Maximum trail miles you’re willing to repeat out-and-back at the start (or along a dead-end spur to an objective). <b>0 mi</b> requires a pure circuit with zero repeated trail; higher values allow a longer shared entry stem (up to 20% of total length, or 25% with a dead-end objective).</dd>
+          <dt>Track &amp; road limit</dt>
+          <dd>Maximum miles of dirt two-tracks and forest roads allowed. <b>0 mi</b> keeps searches strictly on trails; higher values let routes use roads and tracks to link trails together.</dd>
+          <dt>Trailless connector</dt>
+          <dd>Maximum straight-line off-trail ("bushwhack") distance allowed to bridge a dead-end trail or separate trail corridor to another trail. <b>Off (0 mi)</b> uses mapped paths only; <b>1–10 mi</b> enables cross-country straight-line links (up to two per route), drawn as dashed orange lines. Always check terrain, cliffs, water and access before bushwhacking.</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>Ranking sliders (0–100) &amp; map pins</h3>
+        <dl>
+          <dt>Remoteness <span>(0–100)</span></dt>
+          <dd>How strongly to favor routes far from mapped vehicle corridors (roads, tracks and motorized routes; distance saturates at 5 mi). <b>0</b> ignores road proximity completely; <b>100</b> heavily prioritizes the deepest backcountry routes farthest from roads.</dd>
+          <dt>Trail quality <span>(0–100)</span></dt>
+          <dd>How much weight to give mapped tread evidence (OSM visibility/smoothness/difficulty and USFS development class). <b>0</b> ignores tread ratings; <b>100</b> strongly favors well-established, clearer trails over primitive or rough tread. Unrated miles are neutral.</dd>
+          <dt>Distance from start <span>(0–100)</span></dt>
+          <dd>How strongly to reward getting far from the trailhead. <b>0</b> gives no bonus for reach; <b>100</b> strongly favors wide-ranging loops (largest straight-line radius from start) or thru hikes whose endpoints are farthest apart.</dd>
+          <dt>New terrain <span>(0–100)</span></dt>
+          <dd>How much to favor open, non-overlapping route shapes. <b>0</b> ignores route geometry; <b>100</b> strongly rewards loops enclosing a large area and penalizes repeated stems, close pinch-points (passing within ½ mi of an earlier stretch) and indirect winding thrus.</dd>
+          <dt>Start, Objective &amp; Pickup pins</dt>
+          <dd><b>Start</b> snaps within ¼ mi of a trail. <b>Objective</b> can be placed anywhere — including off-trail — and routes to the nearest reachable trail, straight-lines to your objective, then completes a loop back to Start (Loop mode) or ends at your objective / continues to Pickup (Thru mode).</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
   <details class="f-help"><summary>Coverage, scoring and limitations</summary>
     <p>Pan and load an area, then click near a trail to set your start. For a thru hike, choose a pickup or let the search suggest ends near mapped roads. Confirm access yourself. Changing the network or limits requires another search. Ranking sliders update instantly.</p>
     <p>The local file stays in this browser. The sample covers San Pedro Parks. For the full four-state pack see <a href="https://github.com/CresusAurraelius/longshank/tree/feature/trail-finder#route-finder">the database guide</a>. Switch networks to compare alignments. Each search uses only one source.</p>
@@ -112,5 +156,5 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
 <p><b>Modelled streams:</b> these mark where terrain funnels at least 1 square kilometre of land toward the trail. They miss springs and lakes, and small streams may be dry by late summer.</p>
 <p style="font-size:14px;color:var(--mut);padding-bottom:40px;max-width:none">Elevation: © DLR/ESA Copernicus DEM GLO-90; Terrain Tiles on AWS (Mapzen, with USGS 3DEP, SRTM and GMTED2010 data) for added routes; Appalachian Trail heights from the SectionsHiked project. Each trail’s sources are listed under its profile. OpenStreetMap-based lines are © OpenStreetMap contributors, under the ODbL. This page isn’t affiliated with any trail association.</p></div>
 <script src="map.js?v=3"></script>
-<script src="finder.js?v=1"></script>
+<script src="finder.js?v=2"></script>
 <script src="app.js?v=3"></script></body></html>

@@ -43,6 +43,54 @@ async function check(){
   assert.equal(run(road,false,1)[0].known,0);
   assert.throws(()=>run([line([a,d],'trail',true)]),/eligible trail/);
   assert(!run([line([a,b]),line([v(7,b.x),d])]).length);
+
+  // Trailless connector tests: 1-mile gap between two separate trails should bridge when connect >= 1.5.
+  const t1a=v(10,-106.88,36.11), t1b=v(11,-106.86,36.11);
+  const t2a=v(12,-106.84,36.11), t2b=v(13,-106.82,36.11);
+  const gapped=[line([t1a,t1b]),line([t2a,t2b])];
+  assert(!search(makeGraph(gapped,false,false,false,box,0),{...settings,loop:false,start:t1a,end:t2b,min:1,max:10,connect:0}).out.length);
+  const bridged=search(makeGraph(gapped,false,false,false,box,2),{...settings,loop:false,start:t1a,end:t2b,min:1,max:10,connect:2}).out;
+  assert(bridged.length===1);
+  assert(bridged[0].bushwhack>0.8 && bridged[0].bushwhack<1.5);
+  assert(geometry(bridged[0].walk).offtrail.some(s=>s.kind==='bushwhack'));
+
+  // Trailless connectors expand Forest Service loops on San Pedro Parks demo.
+  const fsNoConn=search(makeGraph(data,true,false,false,box,0),{...settings,connect:0}).out;
+  const fsConn=search(makeGraph(data,true,false,false,box,2),{...settings,connect:2}).out;
+  assert(fsConn.length>fsNoConn.length);
+
+  // Off-trail Objective point in Loop mode, Thru mode (to objective), and Thru mode (via objective to pickup).
+  const offObj={x:-106.83,y:36.13};
+  const gConn=makeGraph(data,false,false,false,box,2);
+  const objLoops=search(gConn,{...settings,objective:offObj,loop:true,connect:2});
+  assert(objLoops.out.length>0 && objLoops.spur>0.5);
+  for(const r of objLoops.out.slice(0,10)){
+    const pts=points(r.walk);
+    assert.equal(pts[0],pts.at(-1));
+    assert(pts.some(p=>Math.abs(p.x-offObj.x)<1e-6 && Math.abs(p.y-offObj.y)<1e-6));
+    assert(r.len>=10 && r.len<=45 && r.objSpur>1);
+    const gm=geometry(r.walk);
+    assert.equal(gm.parts.length,1);
+    assert(gm.offtrail.some(s=>s.kind==='objective'));
+  }
+  const objThrus=search(gConn,{...settings,objective:offObj,loop:false,min:5,max:45,connect:2});
+  assert(objThrus.out.length>0);
+  for(const r of objThrus.out.slice(0,10)){
+    const last=points(r.walk).at(-1);
+    assert(Math.abs(last.x-offObj.x)<1e-6 && Math.abs(last.y-offObj.y)<1e-6);
+    assert(r.objSpur>0.5);
+  }
+  // Synthetic Thru via Objective to Pickup.
+  const n1=v(20,-106.86,36.10), n2=v(21,-106.83,36.10), n3=v(22,-106.80,36.10);
+  const viaGraph=makeGraph([line([n1,n2,n3])],false,false,false,box,0);
+  const peak={x:-106.83,y:36.115};
+  const viaRes=search(viaGraph,{...settings,start:n1,end:n3,objective:peak,loop:false,min:1,max:20,connect:0}).out;
+  assert(viaRes.length===1);
+  const viaPts=points(viaRes[0].walk);
+  assert.equal(viaPts[0],viaGraph.nodes.get(20));
+  assert.equal(viaPts.at(-1),viaGraph.nodes.get(22));
+  assert(viaPts.some(p=>Math.abs(p.x-peak.x)<1e-6 && Math.abs(p.y-peak.y)<1e-6));
+  assert(viaRes[0].objSpur>1.5);
   if(process.env.LONGSHANK_ATLAS){
     const file=await openAsBlob(process.env.LONGSHANK_ATLAS);
     for(const [name,x,y] of [['Pecos',-105.73,35.86],['Jemez',-106.57,35.85],
