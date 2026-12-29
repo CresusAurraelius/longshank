@@ -18,7 +18,7 @@ button,input,select,summary{font:inherit;color:inherit}:focus-visible{outline:3p
 .scroll{overflow-x:auto}.b,select,input[type=number]{min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);background:var(--bg);border-radius:4px}.b{cursor:pointer}.b:disabled{opacity:.4;cursor:default}.b.p{background:var(--ink);color:var(--bg)}
 @media(max-width:600px){table{font-size:14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="finder.css?v=2"></head><body>
+</style><link rel="stylesheet" href="finder.css?v=3"></head><body>
 <style>
 header{padding:26px 0 6px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}#trail{flex:1 1 280px;max-width:460px;font-weight:600}
 svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--ink);font-size:13px}svg .m{fill:var(--mut)}#big{height:380px}#mini{height:86px;cursor:grab;touch-action:none}
@@ -60,23 +60,25 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
     <div class="f-options">
       <div class="f-switch" role="group" aria-label="Trip type"><button id="f-loop" aria-pressed="true">Loop</button><button id="f-thru" aria-pressed="false">Thru</button></div>
       <div class="f-range-pair">
-        <div class="f-range-head"><label for="f-min-range">Min miles</label><span class="f-num-wrap"><input type="number" min="1" max="500" step="1" value="10" id="f-min" aria-label="Minimum miles"><span>mi</span></span></div>
-        <input type="range" min="1" max="150" step="1" value="10" id="f-min-range">
+        <div class="f-range-head"><label for="f-min-range">Min miles</label><span class="f-num-wrap"><input type="number" min="1" max="2000" step="1" value="10" id="f-min" aria-label="Minimum miles"><span>mi</span></span></div>
+        <input type="range" min="1" max="200" step="1" value="10" id="f-min-range">
       </div>
       <div class="f-range-pair">
-        <div class="f-range-head"><label for="f-max-range">Max miles</label><span class="f-num-wrap"><input type="number" min="1" max="500" step="1" value="45" id="f-max" aria-label="Maximum miles"><span>mi</span></span></div>
-        <input type="range" min="1" max="150" step="1" value="45" id="f-max-range">
+        <div class="f-range-head"><label for="f-max-range">Max miles</label><span class="f-num-wrap"><input type="number" min="1" max="2000" step="1" value="45" id="f-max" aria-label="Maximum miles"><span>mi</span></span></div>
+        <input type="range" min="1" max="200" step="1" value="45" id="f-max-range">
       </div>
       <label id="f-stem-row">Shared approach <output for="f-stem"></output><input type="range" min="0" max="6" step=".25" value="2.5" id="f-stem"></label>
-      <label>Track &amp; road limit <output for="f-road"></output><input type="range" min="0" max="40" step=".5" value="0" id="f-road"></label>
+      <label>Track &amp; road limit <output for="f-road"></output><input type="range" min="0" max="150" step=".5" value="0" id="f-road"></label>
       <label>Trailless connector <output for="f-connect"></output><input type="range" min="0" max="10" step=".5" value="0" id="f-connect"></label>
       <label><input id="f-gap" type="checkbox"> Allow gaps up to 12 m</label>
+      <label><input id="f-city" type="checkbox" checked> Skip city paths</label>
       <button class="b p" id="f-search">Find routes</button>
       <div class="f-rank">Rank by</div>
+      <label><span id="f-shape-name">Rounder loop</span> <output for="f-shape"></output><input id="f-shape" type="range" value="40"></label>
       <label>Remoteness <output for="f-remote"></output><input id="f-remote" type="range" value="55"></label>
       <label>Trail quality <output for="f-quality"></output><input id="f-quality" type="range" value="40"></label>
-      <label>Distance from start <output for="f-reach"></output><input id="f-reach" type="range" value="65"></label>
-      <label>New terrain <output for="f-space"></output><input id="f-space" type="range" value="80"></label>
+      <label>Distance from start <output for="f-reach"></output><input id="f-reach" type="range" max="300" value="65"></label>
+      <label>New terrain <output for="f-space"></output><input id="f-space" type="range" max="300" value="80"></label>
     </div>
     <div class="f-view">
       <div class="row f-toolbar"><div class="f-switch" role="group" aria-label="Map click action">
@@ -104,28 +106,32 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
         <h3>Route limits &amp; connectors</h3>
         <dl>
           <dt>Min &amp; Max miles</dt>
-          <dd>Sets the total route distance range (including any straight-line trailless connectors or objective spurs). Drag the sliders for quick tuning, or type any number from 1 to 500 mi to override.</dd>
+          <dd>Sets the total route distance range (including any straight-line trailless connectors or objective spurs). Drag the sliders for quick tuning (1–200 mi), or type any number up to 2,000 mi to override.</dd>
           <dt>Shared approach <span>(Loop mode)</span></dt>
           <dd>Maximum trail miles you’re willing to repeat out-and-back at the start (or along a dead-end spur to an objective). <b>0 mi</b> requires a pure circuit with zero repeated trail; higher values allow a longer shared entry stem (up to 20% of total length, or 25% with a dead-end objective).</dd>
-          <dt>Track &amp; road limit</dt>
+          <dt>Track &amp; road limit <span>(0–150 mi)</span></dt>
           <dd>Maximum miles of dirt two-tracks and forest roads allowed. <b>0 mi</b> keeps searches strictly on trails; higher values let routes use roads and tracks to link trails together.</dd>
-          <dt>Trailless connector</dt>
+          <dt>Trailless connector <span>(Off / 0.5–10 mi)</span></dt>
           <dd>Maximum straight-line off-trail ("bushwhack") distance allowed to bridge a dead-end trail or separate trail corridor to another trail. <b>Off (0 mi)</b> uses mapped paths only; <b>1–10 mi</b> enables cross-country straight-line links (up to two per route), drawn as dashed orange lines. Always check terrain, cliffs, water and access before bushwhacking.</dd>
+          <dt>Skip city paths</dt>
+          <dd>Checked by default. Hides unnamed or paved paths in dense blocks beside streets so urban sidewalks and park walkways don’t crowd wide-area searches.</dd>
         </dl>
       </div>
       <div>
-        <h3>Ranking sliders (0–100) &amp; map pins</h3>
+        <h3>Ranking sliders &amp; map pins</h3>
         <dl>
+          <dt>Rounder loop / More direct <span>(0–100)</span></dt>
+          <dd>Blends the other ranking weights toward pure route shape: circularity (4π × area ÷ length²) for loops, or straightness (endpoint separation ÷ length) for thrus. <b>0</b> ignores shape; <b>100</b> ranks almost purely by how round a loop or direct a thru hike is.</dd>
           <dt>Remoteness <span>(0–100)</span></dt>
           <dd>How strongly to favor routes far from mapped vehicle corridors (roads, tracks and motorized routes; distance saturates at 5 mi). <b>0</b> ignores road proximity completely; <b>100</b> heavily prioritizes the deepest backcountry routes farthest from roads.</dd>
           <dt>Trail quality <span>(0–100)</span></dt>
           <dd>How much weight to give mapped tread evidence (OSM visibility/smoothness/difficulty and USFS development class). <b>0</b> ignores tread ratings; <b>100</b> strongly favors well-established, clearer trails over primitive or rough tread. Unrated miles are neutral.</dd>
-          <dt>Distance from start <span>(0–100)</span></dt>
-          <dd>How strongly to reward getting far from the trailhead. <b>0</b> gives no bonus for reach; <b>100</b> strongly favors wide-ranging loops (largest straight-line radius from start) or thru hikes whose endpoints are farthest apart.</dd>
-          <dt>New terrain <span>(0–100)</span></dt>
-          <dd>How much to favor open, non-overlapping route shapes. <b>0</b> ignores route geometry; <b>100</b> strongly rewards loops enclosing a large area and penalizes repeated stems, close pinch-points (passing within ½ mi of an earlier stretch) and indirect winding thrus.</dd>
+          <dt>Distance from start <span>(0–300)</span></dt>
+          <dd>How strongly to reward getting far from the trailhead. <b>0</b> gives no bonus for reach; <b>100–300</b> strongly favors wide-ranging loops (largest straight-line radius from start) or thru hikes whose endpoints are farthest apart.</dd>
+          <dt>New terrain <span>(0–300)</span></dt>
+          <dd>How much to favor open, non-overlapping route shapes. <b>0</b> ignores route geometry; <b>100–300</b> strongly rewards loops enclosing a large area and penalizes repeated stems, close pinch-points (passing within ½ mi of an earlier stretch) and indirect winding thrus.</dd>
           <dt>Start, Objective &amp; Pickup pins</dt>
-          <dd><b>Start</b> snaps within ¼ mi of a trail. <b>Objective</b> can be placed anywhere — including off-trail — and routes to the nearest reachable trail, straight-lines to your objective, then completes a loop back to Start (Loop mode) or ends at your objective / continues to Pickup (Thru mode).</dd>
+          <dd><b>Start</b> snaps to the nearest trail (scaling with map zoom). <b>Objective</b> can be placed anywhere — including off-trail — and routes to the nearest reachable trail, straight-lines to your objective, then completes a loop back to Start (Loop mode) or ends at your objective / continues to Pickup (Thru mode).</dd>
         </dl>
       </div>
     </div>
@@ -133,7 +139,7 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
   <details class="f-help"><summary>Coverage, scoring and limitations</summary>
     <p>Pan and load an area, then click near a trail to set your start. For a thru hike, choose a pickup or let the search suggest ends near mapped roads. Confirm access yourself. Changing the network or limits requires another search. Ranking sliders update instantly.</p>
     <p>The local file stays in this browser. The sample covers San Pedro Parks. For the full four-state pack see <a href="https://github.com/CresusAurraelius/longshank/tree/feature/trail-finder#route-finder">the database guide</a>. Switch networks to compare alignments. Each search uses only one source.</p>
-    <p>Remote miles measure average straight-line distance to a mapped vehicle route, capped at 5 miles. Quality estimates use trail visibility, smoothness, difficulty and Forest Service development class, including nearby trail matches. These are proxies for tread, and do not describe current conditions. Unknown miles get neutral weight. New terrain rewards wider loops and penalizes nearby returns. Search is bounded and may miss better trips.</p>
+    <p>Remote miles measure average straight-line distance to a mapped vehicle route, capped at 5 miles. Quality estimates use trail visibility, smoothness, difficulty and Forest Service development class, including nearby trail matches. These are proxies for tread, and do not describe current conditions. Unknown miles get neutral weight. New terrain rewards wider loops and penalizes nearby returns. Rounder loop favors shapes closer to a circle over zigzags. Skip city paths hides unnamed or paved paths where many short ones crowd beside streets. Wide maps drop bends under about 8 m from the drawn line, not from the mileage. Search is bounded and may miss better trips.</p>
     <p>Check junctions, open roads, permission, seasonal restrictions and current tread. Gray lines are excluded. Red pins mark inferred connections. Only gap-free routes can go into Profile. No water inventory is inferred.</p>
     <p>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) via Geofabrik · USDA Forest Service TrailNFS and RoadCore.</p>
   </details>
@@ -156,5 +162,5 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
 <p><b>Modelled streams:</b> these mark where terrain funnels at least 1 square kilometre of land toward the trail. They miss springs and lakes, and small streams may be dry by late summer.</p>
 <p style="font-size:14px;color:var(--mut);padding-bottom:40px;max-width:none">Elevation: © DLR/ESA Copernicus DEM GLO-90; Terrain Tiles on AWS (Mapzen, with USGS 3DEP, SRTM and GMTED2010 data) for added routes; Appalachian Trail heights from the SectionsHiked project. Each trail’s sources are listed under its profile. OpenStreetMap-based lines are © OpenStreetMap contributors, under the ODbL. This page isn’t affiliated with any trail association.</p></div>
 <script src="map.js?v=3"></script>
-<script src="finder.js?v=2"></script>
+<script src="finder.js?v=3"></script>
 <script src="app.js?v=3"></script></body></html>

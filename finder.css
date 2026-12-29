@@ -7,26 +7,26 @@ body.finding .w{max-width:1460px}
 #f-coords{padding:9px;width:11em;background:var(--bg);border:1px solid var(--line)}
 .f-options{border-right:1px solid var(--line);padding-right:20px}
 .f-options label{font-size:15px;font-weight:500}
-.f-options>label:not([hidden]){display:block;margin:9px 0}
+.f-options>label:not([hidden]){display:block;margin:8px 0}
 .f-options output{float:right;color:var(--pick);font-variant-numeric:tabular-nums}
 .f-options input{accent-color:var(--pick)}
 .f-options input[type=range]{display:block;width:100%;margin:4px 0;height:22px}
-.f-range-pair{margin:9px 0}
+.f-range-pair{margin:8px 0}
 .f-range-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .f-num-wrap{display:inline-flex;align-items:center;gap:4px;font-size:14px;color:var(--mut)}
-.f-num-wrap input[type=number]{width:68px;min-height:32px;padding:3px 6px;font-size:14px;text-align:right;border:1px solid var(--line);color:var(--pick);font-weight:600;font-variant-numeric:tabular-nums}
+.f-num-wrap input[type=number]{width:72px;min-height:32px;padding:3px 6px;font-size:14px;text-align:right;border:1px solid var(--line);color:var(--pick);font-weight:600;font-variant-numeric:tabular-nums}
 .f-switch{display:flex}
 .f-switch button{background:var(--bg);color:var(--ink);border:1px solid var(--line);min-height:44px;padding:6px 12px;font-weight:600;cursor:pointer}
 .f-switch button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .f-switch button:first-child{border-radius:5px 0 0 5px}
 .f-switch button:last-child{border-radius:0 5px 5px 0}
 .f-options button{flex:1}
-#f-search{width:100%;background:var(--pick);color:var(--bg);border:none;margin:6px 0 14px}
+#f-search{width:100%;background:var(--pick);color:var(--bg);border:none;margin:6px 0 12px}
 .f-rank{font-weight:600;border-top:1px solid var(--line);padding-top:12px}
 .f-view>.row{margin-top:0}
 .f-toolbar{gap:8px}
 #f-load{margin-left:auto}
-#finder-map{height:clamp(370px,56vh,580px);isolation:isolate;background:#e8e8dc;color:#222}
+#finder-map{height:clamp(370px,64vh,780px);isolation:isolate;background:#e8e8dc;color:#222}
 #finder-map .leaflet-container{font:inherit}
 .f-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}
 .f-key span:before{content:'';display:inline-block;width:18px;height:3px;margin:0 6px 4px 0;background:#06796e}
@@ -41,7 +41,7 @@ body.finding .w{max-width:1460px}
 .f-routes{border-left:1px solid var(--line);padding-left:18px;display:flex;flex-direction:column;min-height:0}
 .f-routes-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .f-routes-head strong{font-size:16px}
-#f-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:clamp(420px,64vh,640px);padding-right:4px}
+#f-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:clamp(420px,68vh,820px);padding-right:4px}
 .f-choice{border:1px solid var(--line);border-radius:5px;background:var(--bg);text-align:left;padding:10px 12px;cursor:pointer;width:100%}
 .f-choice:hover{border-color:var(--ink)}
 .f-choice b{display:block;font-size:15px}

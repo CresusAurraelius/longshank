@@ -48,7 +48,7 @@ const Finder=(()=>{
   }
   function busy(on){
     pending=on;
-    for(const k of ['load','search','file','source','place','go','gap','thru','loop','auto','clear-obj','road','connect','min','max','min-range','max-range','stem'])
+    for(const k of ['load','search','file','source','place','go','gap','city','thru','loop','auto','clear-obj','road','connect','min','max','min-range','max-range','stem'])
       $(k).disabled=on;
   }
   function setPoint(p){
@@ -68,6 +68,21 @@ const Finder=(()=>{
   }
   function showNetwork(rows){
     network.clearLayers();
+    // Thousands of clickable lines freeze the map. Merge them on wide views.
+    if(rows.length>12000){
+      const groups=new Map();
+      for(const [kind,,blocked,,,,path] of rows){
+        const key=(blocked?'#878787':colors[kind])+(kind!=='trail'&&kind!=='fstrail'?'|road':'');
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(path);
+      }
+      for(const [key,paths] of groups){
+        const [color,road]=key.split('|');
+        L.polyline(paths,{color,weight:road?1:2,opacity:color==='#878787'?.35:.8,interactive:false}).addTo(network);
+      }
+      status(rows.length.toLocaleString()+' mapped pieces. '+(start?'Select Find routes.':'Click near a trail to set your start.')+' Zoom in and load again to inspect single lines.');
+      return;
+    }
     for(const [kind,name,blocked,q,surface,access,path] of rows){
       const road=kind!=='trail'&&kind!=='fstrail';
       const line=L.polyline(path,{color:blocked?'#878787':colors[kind],weight:road?2:3,
@@ -82,9 +97,10 @@ const Finder=(()=>{
     }
     status(rows.length.toLocaleString()+' mapped pieces. '+(start?'Select Find routes.':'Click near a trail to set your start.'));
   }
+  const isDemoView=()=>$('place').value.startsWith('36.11') && map.getZoom()===11 && Math.abs(map.getCenter().lng+106.807)<.01 && Math.abs(map.getCenter().lat-36.11)<.01;
   function attachWorker(){
     worker?.terminate();
-    worker=new Worker('finder-worker.js?v=2');
+    worker=new Worker('finder-worker.js?v=3');
     worker.onerror=()=>{busy(false);loaded=false;status('Could not read the network. Reload the map area.')};
   }
   function load(demo=false,run=false){
@@ -96,6 +112,8 @@ const Finder=(()=>{
     busy(true);status('Reading local map data…');
     worker.onmessage=({data:m})=>{
       if(m.type==='line'){if(selected?.id===m.id)showLine(m);return}
+      if(m.type==='progress'){status(m.text);return}
+      if(m.type==='needReload'){load(isDemoView());return}
       busy(false);
       if(m.type==='error'){status(m.message);showEmpty(m.message);return}
       if(m.type==='loaded'){
@@ -114,22 +132,21 @@ const Finder=(()=>{
         status(baseMessage);rank();
       }
     };
-    worker.postMessage({type:'load',box,file,agency:$('source').value==='fs',road:num('road'),gaps:$('gap').checked,connect:num('connect')});
+    worker.postMessage({type:'load',box,file,agency:$('source').value==='fs',road:num('road'),gaps:$('gap').checked,city:$('city').checked,connect:num('connect')});
   }
   function rebuild(){
-    if(!loaded || !worker){
-      const isDemo=$('place').value.startsWith('36.11') && map.getZoom()===11 && Math.abs(map.getCenter().lng+106.807)<.01 && Math.abs(map.getCenter().lat-36.11)<.01;
-      return load(isDemo);
-    }
+    if(!loaded || !worker)return load(isDemoView());
     reset('Limits changed. Click Find routes.');
     busy(true);status('Updating trail network…');
     worker.postMessage({type:'rebuild',agency:$('source').value==='fs',road:num('road'),gaps:$('gap').checked,connect:num('connect')});
   }
   function search(){
     if(!start)return status('Click near a trail to place a start.');
-    if(num('min')<1||num('max')<num('min')||num('max')>500)return status('Choose 1 to 500 miles with minimum ≤ maximum.');
-    busy(true);reset('Searching…');status('Searching connected trails…');
-    worker.postMessage({type:'search',start,end,objective,loop,min:num('min'),max:num('max'),
+    if(num('min')<1||num('max')<num('min')||num('max')>2000)return status('Choose 1 to 2,000 miles with minimum ≤ maximum.');
+    busy(true);reset('Searching…');status('Searching connected trails… Long routes can take up to 20 seconds.');
+    // About 12 screen pixels, in miles.
+    const snap=Math.min(8,Math.max(.25,12*24901*Math.cos(start.y*Math.PI/180)/256/2**map.getZoom()));
+    worker.postMessage({type:'search',snap,start,end,objective,loop,min:num('min'),max:num('max'),
       stem:num('stem'),road:num('road'),connect:num('connect')});
   }
   function rank(){
@@ -142,6 +159,9 @@ const Finder=(()=>{
         +10*weight('remote')*r.remote+18*weight('quality')*r.quality-.25*r.road
         -.5*(r.bushwhack||0)-(r.gap?2+r.gap/10:0);
     }
+    // Slide from the mix above toward pure shape, with a mild preference for longer trips.
+    const t=weight('shape'),top=Math.max(1,...routes.map(r=>Math.abs(r.score))),longest=Math.max(...routes.map(r=>r.len));
+    for(const r of routes)r.score=(1-t)*r.score/top+t*2*(r.shape||0)*(r.len/longest)**.25;
     routes.sort((a,b)=>b.score-a.score);
     const picks=[];
     for(const r of routes){
@@ -159,6 +179,7 @@ const Finder=(()=>{
       sub.textContent=[
         mi(loop?r.reach:r.sep)+(loop?' reach':' apart'),
         mi(r.remote)+' from roads',
+        Math.round(100*(r.shape||0))+(loop?'% round':'% direct'),
         off>=0.05?mi(off)+' off-trail':'',
         r.gap?'check gaps':''
       ].filter(Boolean).join(' · ');
@@ -282,7 +303,7 @@ const Finder=(()=>{
     }else{
       const raw=Number($(which).value);
       if(!Number.isFinite(raw)||raw<1)return;
-      const clamped=Math.min(500,Math.max(1,Math.round(raw)));
+      const clamped=Math.min(2000,Math.max(1,Math.round(raw)));
       const slider=$(which+'-range');
       if(clamped>Number(slider.max))slider.max=clamped;
       slider.value=clamped;
@@ -290,12 +311,12 @@ const Finder=(()=>{
   }
   function commitMinMax(which){
     const minEl=$('min'),maxEl=$('max'),minR=$('min-range'),maxR=$('max-range');
-    let lo=Math.min(500,Math.max(1,Math.round(Number(minEl.value)||1)));
-    let hi=Math.min(500,Math.max(1,Math.round(Number(maxEl.value)||lo)));
+    let lo=Math.min(2000,Math.max(1,Math.round(Number(minEl.value)||1)));
+    let hi=Math.min(2000,Math.max(1,Math.round(Number(maxEl.value)||lo)));
     if(which==='min' && lo>hi)hi=lo;
     if(which==='max' && hi<lo)lo=hi;
     minEl.value=lo;maxEl.value=hi;
-    minR.max=Math.max(150,lo);maxR.max=Math.max(150,hi);
+    minR.max=Math.max(200,lo);maxR.max=Math.max(200,hi);
     minR.value=lo;maxR.value=hi;
     reset('Limits changed. Click Find routes.');
     status('Limits changed. Find routes again.');
@@ -316,11 +337,12 @@ const Finder=(()=>{
       if($('place').selectedIndex && $('place').value!=='custom')place();else load();
     };
     $('load').onclick=()=>load();
-    $('source').onchange=$('gap').onchange=rebuild;
+    $('source').onchange=$('city').onchange=$('road').onchange=()=>load(isDemoView());
+    $('gap').onchange=$('connect').onchange=rebuild;
     for(const k of ['start','obj','end','inspect'])$(k).onclick=()=>action(k);
     for(const k of ['loop','thru'])$(k).onclick=()=>{
       loop=k==='loop';pressed('loop',loop);pressed('thru',!loop);
-      $('end').hidden=$('auto').hidden=loop;$('stem-row').hidden=!loop;
+      $('end').hidden=$('auto').hidden=loop;$('stem-row').hidden=!loop;$('shape-name').textContent=loop?'Rounder loop':'More direct';
       reset();pins();action(loop||!start?'start':(objective?'start':'end'));
     };
     $('clear-obj').onclick=()=>{objective=null;reset();pins();status('Objective cleared. Select Find routes.')};
@@ -339,7 +361,7 @@ const Finder=(()=>{
       $(k).oninput=()=>syncMinMax(k,false);
       $(k).onchange=()=>commitMinMax(k);
     }
-    for(const k of ['stem','road','connect','remote','quality','reach','space']){
+    for(const k of ['stem','road','connect','remote','quality','reach','space','shape']){
       const control=$(k),limit=k==='stem'||k==='road'||k==='connect';
       control.oninput=()=>{
         const v=num(k);
@@ -349,7 +371,6 @@ const Finder=(()=>{
       control.oninput();
     }
     $('stem').onchange=()=>{reset('Limits changed. Click Find routes.');status('Limits changed. Find routes again.')};
-    $('road').onchange=$('connect').onchange=rebuild;
     showEmpty();
   }
   async function show(callback){

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const {openAsBlob} = require('node:fs');
 const {join} = require('node:path');
-const {makeGraph,search,geometry,points,unpack} = require('../finder-worker.js');
+const {makeGraph,search,geometry,points,unpack,dropCity} = require('../finder-worker.js');
 
 async function check(){
   const box=[-106.935,36.01,-106.70,36.235];
@@ -18,6 +18,7 @@ async function check(){
     assert(l.len>=10 && l.len<=45 && l.repeat<=2.5 && !l.gap && !l.road);
     assert(l.remote>=0 && l.remote<=5.001 && l.known>=0 && l.known<=1.001);
   }
+  for(const l of loops)assert(l.shape>=0 && l.shape<=1);
   const thru=search(graph,{...settings,loop:false}).out;
   console.log('San Pedro',loops.length,'loops,',thru.length,'thrus');
   assert(thru.length);
@@ -36,6 +37,16 @@ async function check(){
   const repaired=run(broken,true)[0];
   assert(repaired.gap>0 && repaired.gap<12);
   assert.deepEqual(geometry(repaired.walk).parts.map(x=>x.length),[2,2]);
+  // A 6 x 6 mile grid: the search should find a nearly square loop.
+  const grid=[],at=(i,j)=>v(1000+i*20+j,-106.9+i*.0179,36.02+j*.01447);
+  for(let i=0;i<7;i++)for(let j=0;j<7;j++){if(i<6)grid.push(line([at(i,j),at(i+1,j)]));if(j<6)grid.push(line([at(i,j),at(i,j+1)]))}
+  const square=search(makeGraph(grid,false,false,false,box),{...settings,start:at(0,0),min:10,max:20}).out;
+  assert(Math.max(...square.map(l=>l.shape))>.7);
+  // City filter: dense unnamed sidewalks go, a named dirt trail stays.
+  const way=(name,surface,i)=>['trail',name,0,surface,'',0,i,[-106650000+i*100,35080000,i+1,1,500,500,i+99,0]];
+  const town=[...Array(30).keys()].map(i=>way('','concrete',i)).concat([way('Bosque Trail','dirt',40)]);
+  assert.deepEqual(dropCity(town).map(r=>r[1]),['Bosque Trail']);
+  assert.equal(dropCity(town.slice(0,10)).length,10);
   const road=[line([a,b]),line([b,d],'track')];
   assert.throws(()=>run(road),/eligible trail/);
   assert(!run(road,false,.1).length);
