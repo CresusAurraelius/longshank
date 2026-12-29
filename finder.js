@@ -32,7 +32,7 @@ const Finder=(()=>{
   }
   function busy(on){
     pending=on;
-    for(const k of ['load','search','file','source','place','go','gap','thru','loop','auto','road','min','max','stem'])
+    for(const k of ['load','search','file','source','place','go','gap','thru','loop','auto','road','min','max','stem','city'])
       $(k).disabled=on;
   }
   function setPoint(p){
@@ -44,6 +44,21 @@ const Finder=(()=>{
   }
   function showNetwork(rows){
     network.clearLayers();
+    // Thousands of clickable lines freeze the map. Merge them on wide views.
+    if(rows.length>12000){
+      const groups=new Map();
+      for(const [kind,,blocked,,,,path] of rows){
+        const key=(blocked?'#878787':colors[kind])+(kind!=='trail'&&kind!=='fstrail'?'|road':'');
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(path);
+      }
+      for(const [key,paths] of groups){
+        const [color,road]=key.split('|');
+        L.polyline(paths,{color,weight:road?1:2,opacity:color==='#878787'?.35:.8,interactive:false}).addTo(network);
+      }
+      status(rows.length.toLocaleString()+' mapped pieces. '+(start?'Select Find routes.':'Click near a trail to set your start.')+' Zoom in and load again to inspect single lines.');
+      return;
+    }
     for(const [kind,name,blocked,q,surface,access,path] of rows){
       const road=kind!=='trail'&&kind!=='fstrail';
       const line=L.polyline(path,{color:blocked?'#878787':colors[kind],weight:road?2:3,
@@ -63,11 +78,12 @@ const Finder=(()=>{
     const b=map.getBounds();
     box=demo?[-106.935,36.01,-106.70,36.235]:[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];
     worker?.terminate();
-    worker=new Worker('finder-worker.js?v=1');
+    worker=new Worker('finder-worker.js?v=2');
     busy(true);status('Reading local map data…');
     worker.onerror=()=>{busy(false);status('Could not read the network. Reload the map area.')};
     worker.onmessage=({data:m})=>{
       if(m.type==='line'){if(selected?.id===m.id)showLine(m);return}
+      if(m.type==='progress'){status(m.text);return}
       busy(false);
       if(m.type==='error'){status(m.message);return}
       if(m.type==='loaded'){
@@ -81,13 +97,15 @@ const Finder=(()=>{
         status(baseMessage);rank();
       }
     };
-    worker.postMessage({type:'load',box,file,agency:$('source').value==='fs',road:num('road'),gaps:$('gap').checked});
+    worker.postMessage({type:'load',box,file,agency:$('source').value==='fs',road:num('road'),gaps:$('gap').checked,city:$('city').checked});
   }
   function search(){
     if(!start)return status('Click near a trail to place a start.');
-    if(num('min')<1||num('max')<num('min')||num('max')>500)return status('Choose 1 to 500 miles with minimum ≤ maximum.');
-    busy(true);reset();status('Searching connected trails…');
-    worker.postMessage({type:'search',start,end,loop,min:num('min'),max:num('max'),stem:num('stem'),road:num('road')});
+    if(num('min')<1||num('max')<num('min')||num('max')>2000)return status('Choose 1 to 2,000 miles with minimum ≤ maximum.');
+    busy(true);reset();status('Searching connected trails… Long routes can take up to 20 seconds.');
+    // About 12 screen pixels, in miles.
+    const snap=Math.min(8,Math.max(.25,12*24901*Math.cos(start.y*Math.PI/180)/256/2**map.getZoom()));
+    worker.postMessage({type:'search',snap,start,end,loop,min:num('min'),max:num('max'),stem:num('stem'),road:num('road')});
   }
   function rank(){
     if(!routes.length)return;
@@ -98,6 +116,9 @@ const Finder=(()=>{
       r.score=.23*(r.len-r.repeat)+3*weight('reach')*reach+1.8*weight('space')*space
         +10*weight('remote')*r.remote+18*weight('quality')*r.quality-.25*r.road-(r.gap?2+r.gap/10:0);
     }
+    // Slide from the mix above toward pure shape, with a mild preference for longer trips.
+    const t=weight('shape'),top=Math.max(1,...routes.map(r=>Math.abs(r.score))),longest=Math.max(...routes.map(r=>r.len));
+    for(const r of routes)r.score=(1-t)*r.score/top+t*2*r.shape*(r.len/longest)**.25;
     routes.sort((a,b)=>b.score-a.score);
     const picks=[];
     for(const r of routes){
@@ -110,7 +131,7 @@ const Finder=(()=>{
       const btn=document.createElement('button'),title=document.createElement('b'),sub=document.createElement('small');
       btn.className='f-choice';
       title.textContent=(loop?'Loop ':'Thru ')+(j+1)+' · '+mi(r.len);
-      sub.textContent=mi(loop?r.reach:r.sep)+(loop?' reach':' apart')+' · '+mi(r.remote)+' from roads'+
+      sub.textContent=mi(loop?r.reach:r.sep)+(loop?' reach':' apart')+' · '+mi(r.remote)+' from roads · '+Math.round(100*r.shape)+(loop?'% round':'% direct')+
          (r.gap?' · check gaps':'');
       btn.append(title,sub);
       btn.onclick=()=>{
@@ -209,11 +230,11 @@ const Finder=(()=>{
       if($('place').selectedIndex && $('place').value!=='custom')place();else $('source').onchange();
     };
     $('load').onclick=()=>load();
-    $('source').onchange=$('gap').onchange=()=>load($('place').value.startsWith('36.11') && map.getZoom()===11 && Math.abs(map.getCenter().lng+106.807)<.01 && Math.abs(map.getCenter().lat-36.11)<.01);
+    $('source').onchange=$('gap').onchange=$('city').onchange=()=>load($('place').value.startsWith('36.11') && map.getZoom()===11 && Math.abs(map.getCenter().lng+106.807)<.01 && Math.abs(map.getCenter().lat-36.11)<.01);
     for(const k of ['start','end','inspect'])$(k).onclick=()=>action(k);
     for(const k of ['loop','thru'])$(k).onclick=()=>{
       loop=k==='loop';pressed('loop',loop);pressed('thru',!loop);
-      $('end').hidden=$('auto').hidden=loop;$('stem-row').hidden=!loop;
+      $('end').hidden=$('auto').hidden=loop;$('stem-row').hidden=!loop;$('shape-name').textContent=loop?'Rounder loop':'More direct';
       reset();pins();action(loop||!start?'start':'end');
     };
     $('auto').onclick=()=>{end=null;reset();pins();status('Search for potential pickups near roads. Verify access.')};
@@ -225,7 +246,7 @@ const Finder=(()=>{
       const name=(loop?'Loop':'Thru')+' · '+mi(selected.len)+' · '+current.names[0];
       profile(name,current.parts[0].map(([y,x])=>[x,y,NaN]),$('source').value==='fs'?'USDA Forest Service':'© OpenStreetMap contributors (ODbL) and USDA Forest Service');
     };
-    for(const k of ['stem','road','remote','quality','reach','space']){
+    for(const k of ['stem','road','remote','quality','reach','space','shape']){
       const control=$(k),limit=k==='stem'||k==='road';
       control.oninput=()=>{
         control.previousElementSibling.textContent=limit?num(k)+' mi':num(k);

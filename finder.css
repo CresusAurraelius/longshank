@@ -22,7 +22,7 @@ body.finding #route-controls,body.finding #route-info,body.finding #kmz,body.fin
 .f-rank{font-weight:600;border-top:1px solid var(--line);padding-top:12px}
 .f-view>.row{margin-top:0}
 #f-load{margin-left:auto}
-#finder-map{height:clamp(345px,50vh,510px);isolation:isolate;background:#e8e8dc;color:#222}
+#finder-map{height:clamp(345px,66vh,820px);isolation:isolate;background:#e8e8dc;color:#222}
 #finder-map .leaflet-container{font:inherit}
 .f-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}
 .f-key span:before{content:'';display:inline-block;width:18px;height:3px;margin:0 6px 4px 0;background:#06796e}

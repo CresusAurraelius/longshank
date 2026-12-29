@@ -18,7 +18,7 @@ button,input,select,summary{font:inherit;color:inherit}:focus-visible{outline:3p
 .scroll{overflow-x:auto}.b,select,input[type=number]{min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);background:var(--bg);border-radius:4px}.b{cursor:pointer}.b:disabled{opacity:.4;cursor:default}.b.p{background:var(--ink);color:var(--bg)}
 @media(max-width:600px){table{font-size:14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="finder.css?v=1"></head><body>
+</style><link rel="stylesheet" href="finder.css?v=2"></head><body>
 <style>
 header{padding:26px 0 6px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}#trail{flex:1 1 280px;max-width:460px;font-weight:600}
 svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--ink);font-size:13px}svg .m{fill:var(--mut)}#big{height:380px}#mini{height:86px;cursor:grab;touch-action:none}
@@ -59,16 +59,18 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
   <div class="finder-layout">
     <div class="f-options">
       <div class="f-switch" role="group" aria-label="Trip type"><button id="f-loop" aria-pressed="true">Loop</button><button id="f-thru" aria-pressed="false">Thru</button></div>
-      <div class="row"><label>Min mi <input type="number" min="1" max="500" value="10" id="f-min"></label><label>Max mi <input type="number" min="1" max="500" value="45" id="f-max"></label></div>
+      <div class="row"><label>Min mi <input type="number" min="1" max="2000" value="10" id="f-min"></label><label>Max mi <input type="number" min="1" max="2000" value="45" id="f-max"></label></div>
       <label id="f-stem-row">Shared approach <output for="f-stem"></output><input type="range" min="0" max="6" step=".25" value="2.5" id="f-stem"></label>
-      <label>Track &amp; road limit <output for="f-road"></output><input type="range" min="0" max="40" step=".5" value="0" id="f-road"></label>
+      <label>Track &amp; road limit <output for="f-road"></output><input type="range" min="0" max="150" step=".5" value="0" id="f-road"></label>
       <label><input id="f-gap" type="checkbox"> Allow gaps up to 12 m</label>
+      <label><input id="f-city" type="checkbox" checked> Skip city paths</label>
       <button class="b p" id="f-search">Find routes</button>
       <div class="f-rank">Rank by</div>
+      <label><span id="f-shape-name">Rounder loop</span> <output for="f-shape"></output><input id="f-shape" type="range" value="40"></label>
       <label>Remoteness <output for="f-remote"></output><input id="f-remote" type="range" value="55"></label>
       <label>Trail quality <output for="f-quality"></output><input id="f-quality" type="range" value="40"></label>
-      <label>Distance from start <output for="f-reach"></output><input id="f-reach" type="range" value="65"></label>
-      <label>New terrain <output for="f-space"></output><input id="f-space" type="range" value="80"></label>
+      <label>Distance from start <output for="f-reach"></output><input id="f-reach" type="range" max="300" value="65"></label>
+      <label>New terrain <output for="f-space"></output><input id="f-space" type="range" max="300" value="80"></label>
     </div>
     <div class="f-view">
       <div class="row"><div class="f-switch" role="group" aria-label="Map click action">
@@ -89,7 +91,7 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
   <details class="f-help"><summary>Coverage, scoring and limitations</summary>
     <p>Pan and load an area, then click near a trail to set your start. For a thru hike, choose a pickup or let the search suggest ends near mapped roads. Confirm access yourself. Changing the network or limits requires another search. Ranking sliders update instantly.</p>
     <p>The local file stays in this browser. The sample covers San Pedro Parks. For the full four-state pack see <a href="https://github.com/CresusAurraelius/longshank/tree/feature/trail-finder#route-finder">the database guide</a>. Switch networks to compare alignments. Each search uses only one source.</p>
-    <p>Remote miles measure average straight-line distance to a mapped vehicle route, capped at 5 miles. Quality estimates use trail visibility, smoothness, difficulty and Forest Service development class, including nearby trail matches. These are proxies for tread, and do not describe current conditions. Unknown miles get neutral weight. New terrain rewards wider loops and penalizes nearby returns. Search is bounded and may miss better trips.</p>
+    <p>Remote miles measure average straight-line distance to a mapped vehicle route, capped at 5 miles. Quality estimates use trail visibility, smoothness, difficulty and Forest Service development class, including nearby trail matches. These are proxies for tread, and do not describe current conditions. Unknown miles get neutral weight. New terrain rewards wider loops and penalizes nearby returns. Rounder loop favors shapes closer to a circle over zigzags. Skip city paths hides unnamed or paved paths where many short ones crowd beside streets. Wide maps drop bends under about 8 m from the drawn line, not from the mileage. Search is bounded and may miss better trips.</p>
     <p>Check junctions, open roads, permission, seasonal restrictions and current tread. Gray lines are excluded. Red pins mark inferred connections. Only gap-free routes can go into Profile. No water inventory is inferred.</p>
     <p>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) via Geofabrik · USDA Forest Service TrailNFS and RoadCore.</p>
   </details>
@@ -112,5 +114,5 @@ body.drag::after{content:"Drop your KMZ, KML or GPX";position:fixed;inset:0;disp
 <p><b>Modelled streams:</b> these mark where terrain funnels at least 1 square kilometre of land toward the trail. They miss springs and lakes, and small streams may be dry by late summer.</p>
 <p style="font-size:14px;color:var(--mut);padding-bottom:40px;max-width:none">Elevation: © DLR/ESA Copernicus DEM GLO-90; Terrain Tiles on AWS (Mapzen, with USGS 3DEP, SRTM and GMTED2010 data) for added routes; Appalachian Trail heights from the SectionsHiked project. Each trail’s sources are listed under its profile. OpenStreetMap-based lines are © OpenStreetMap contributors, under the ODbL. This page isn’t affiliated with any trail association.</p></div>
 <script src="map.js?v=3"></script>
-<script src="finder.js?v=1"></script>
+<script src="finder.js?v=2"></script>
 <script src="app.js?v=3"></script></body></html>
